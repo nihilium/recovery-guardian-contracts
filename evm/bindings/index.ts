@@ -88,9 +88,37 @@ export const recoveryModuleVersions: Record<number, string> = {
  * cannot be swapped underneath one.
  */
 export const eip7702AccountAddresses: Record<number, string> = {
-    // v1.0.0 — salt keccak256("nihilium-7702-recovery-account-v1"), initcode 0xd920e41a…
+    // v2.0.0 — salt keccak256("nihilium-7702-recovery-account-v2"), initcode 0x21d951ef…
+    // Arbitrum Sepolia, deployed 2026-10-07, L2 block 11865045.
+    421614: "0xE64f4F8515B872aeEf99989eDFd12759caa0eD6f",
+};
+
+/** Which version each chain in `eip7702AccountAddresses` runs. */
+export const eip7702AccountVersions: Record<number, string> = {
+    421614: "2.0.0",
+};
+
+/**
+ * Superseded `Eip7702RecoveryAccount` deployments, still on-chain and always will be.
+ *
+ * Recorded rather than deleted for the same reason as the module's: an address a delegation already
+ * commits to does not stop existing because a newer one shipped. It matters more here. A set-code
+ * authorization is only valid if it recovers to the delegating EOA's own key, so an owner who has
+ * lost that key can never re-point the delegation — whatever version an account is on is what it
+ * runs. Anything reading a delegated EOA's code needs to recognise these to tell "an older version
+ * of ours" from "somebody else's contract".
+ *
+ * Both carry the veto findings in `eip7702AccountKnownIssues`. v1.0.0 additionally rejects every
+ * plain ETH transfer (M-4), which is unfixable in place for an account whose key is gone.
+ */
+export const legacyEip7702AccountAddresses: Record<string, Record<number, string>> = {
+    // salt keccak256("nihilium-7702-recovery-account-v1"), initcode 0xd920e41a…
     // Arbitrum Sepolia, deployed 2026-09-28, L2 block 11800986.
-    421614: "0xF5768f61C8739727cf392C8655E0a67BEb25B872",
+    "1.0.0": { 421614: "0xF5768f61C8739727cf392C8655E0a67BEb25B872" },
+    // salt keccak256("nihilium-7702-recovery-account-v1-1"), initcode 0x604af362…
+    // Arbitrum Sepolia, deployed 2026-09-29, L2 block 11806203. Adds `receive()` and the ERC-721 /
+    // ERC-1155 receiver hooks to v1.0.0, and nothing else.
+    "1.1.0": { 421614: "0x2577F7c15EBf513b28379a29F98391BD3943cA76" },
 };
 
 /**
@@ -194,6 +222,30 @@ export const eip7702AccountKnownIssues: Record<string, readonly KnownIssue[]> = 
             summary:
                 "The delegated EOA rejects plain ETH transfers and safe ERC-721/1155 transfers, " +
                 "and implements no ERC-1271.",
+        },
+        {
+            id: "L-2",
+            severity: "low",
+            summary: "A contract newOwner (a Safe, say) can never sign, so it cannot operate the account.",
+        },
+        RECOVERY_OWNER_MAY_HOLD_VETO_ROLE,
+    ],
+    "1.1.0": [
+        RESUME_REPLAY_ACROSS_PAUSES, ABORTED_INTENT_REOPENABLE, UNBOUNDED_PAUSE,
+        {
+            id: "M-3",
+            severity: "medium",
+            summary:
+                "register() does not cancel an in-flight attempt: rotating away a compromised " +
+                "recovery key leaves that key's attempt running, and the new veto config re-times " +
+                "it (it can become executable at once, or make abort revert).",
+        },
+        {
+            id: "M-4",
+            severity: "medium",
+            summary:
+                "Implements no ERC-1271. Plain ETH and safe ERC-721/1155 transfers are accepted — " +
+                "this version added those — but a contract owner cannot prove a signature.",
         },
         {
             id: "L-2",
