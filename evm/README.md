@@ -38,8 +38,15 @@ delegates to) the fixed version.
 
 ## Deployments
 
-Every deployed version has known issues; see the advisory above. 4.0.0 (module) and 2.0.0 (7702
-account) are not deployed yet.
+**RecoveryModule v4.0.0 and Eip7702RecoveryAccount v2.0.0** — current, no known issues. Deployed
+on Ethereum Sepolia and Arbitrum Sepolia; see [`deployments/README.md`](deployments/README.md).
+
+| Contract | Address (Sepolia and Arbitrum Sepolia) |
+|---|---|
+| RecoveryModule 4.0.0 | `0xCB129Ff40DaBf0954585Ff5e3b264a028fb61Ab0` |
+| Eip7702RecoveryAccount 2.0.0 | `0xE64f4F8515B872aeEf99989eDFd12759caa0eD6f` |
+
+Older deployed versions have known issues; see the advisory above. Arbitrum One still runs v2.0.0.
 
 **RecoveryModule v2.0.0** — the veto clock counts wall-clock seconds, not block heights.
 

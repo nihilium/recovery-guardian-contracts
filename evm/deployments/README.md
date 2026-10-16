@@ -11,14 +11,33 @@ on-chain for good, so its record has to as well. These files are committed — t
 immutable and shared by every account on a chain, so their address, salt and initcode hash are part
 of the repo's public record, not local scratch state.
 
-**Every version recorded here has known security issues** (audit of 2026-09-28); see the advisory
-in [`../README.md`](../README.md). The fixed releases — RecoveryModule 4.0.0 and
-Eip7702RecoveryAccount 2.0.0 — are not deployed yet.
+The fixed releases from the 2026-09-28 audit — RecoveryModule 4.0.0 and Eip7702RecoveryAccount
+2.0.0 — are deployed on Ethereum Sepolia and Arbitrum Sepolia and have no known issues. Every older
+version below has known security issues; see the advisory in [`../README.md`](../README.md).
 
 `initCodeHash` is the value that makes the address checkable. Anyone can recompute it from this
 source tree at the pinned solc version and confirm the address is what CREATE2 must have produced.
 
 ## Chains
+
+### RecoveryModule v4.0.0 — current
+
+| Chain | Chain id | Address | |
+|---|---|---|---|
+| Ethereum Sepolia | 11155111 | `0xCB129Ff40DaBf0954585Ff5e3b264a028fb61Ab0` | Etherscan, verified |
+| Arbitrum Sepolia | 421614 | `0xCB129Ff40DaBf0954585Ff5e3b264a028fb61Ab0` | Arbiscan, verified |
+
+### Eip7702RecoveryAccount v2.0.0 — current
+
+| Chain | Chain id | Address | |
+|---|---|---|---|
+| Ethereum Sepolia | 11155111 | `0xE64f4F8515B872aeEf99989eDFd12759caa0eD6f` | Etherscan, verified |
+| Arbitrum Sepolia | 421614 | `0xE64f4F8515B872aeEf99989eDFd12759caa0eD6f` | |
+
+Deploying on Sepolia needs `--skip-simulation`: Sepolia now prices contract creation far above what
+Foundry's local EVM simulates (the node estimates ~17.4M gas for the module where forge simulates
+~3.4M), so a simulated gas limit runs out of gas. With `--skip-simulation` forge uses the node's own
+estimate.
 
 ### RecoveryModule v3.0.0 — resume signatures bound to the attempt
 

@@ -52,16 +52,15 @@ export const ModuleType = {
 export const recoveryModuleAddresses: Record<number, string> = {
     // Anvil / local: deployed per-run, so no fixed address. Run `npm run deploy:anvil`.
     //
+    // v4.0.0 — salt keccak256("nihilium-recovery-module-v4"), initcode 0x7aa3c75a…
+    // Sepolia,          deployed 2026-10-16, block 11926542,     Etherscan-verified.
+    11155111: "0xCB129Ff40DaBf0954585Ff5e3b264a028fb61Ab0",
+    // Arbitrum Sepolia, deployed 2026-10-16, L2 block 319712116, Arbiscan-verified.
+    421614: "0xCB129Ff40DaBf0954585Ff5e3b264a028fb61Ab0",
+    //
     // v2.0.0 — salt keccak256("nihilium-recovery-module-v2"), initcode 0x5104f032…
-    // Both entries below have been checked to hold byte-identical code.
-    // Sepolia,          deployed 2026-09-09, block 11668779,     Etherscan-verified.
-    11155111: "0x55c469aBe9D19db9f88ef023af759FF540B3bCD8",
     // Arbitrum One,     deployed 2026-09-09, L2 block 503406623, Arbiscan-verified.
     42161: "0x55c469aBe9D19db9f88ef023af759FF540B3bCD8",
-    //
-    // v3.0.0 — salt keccak256("nihilium-recovery-module-v3"), initcode 0x135cfa1e…
-    // Arbitrum Sepolia, deployed 2026-09-28, L2 block 11800972.
-    421614: "0xb1e4b94804a0E770A8c84C2BD62B2Ee6F93AD4E9",
 };
 
 /**
@@ -74,9 +73,9 @@ export const recoveryModuleAddresses: Record<number, string> = {
  * talking to.
  */
 export const recoveryModuleVersions: Record<number, string> = {
-    11155111: "2.0.0",
+    11155111: "4.0.0",
     42161: "2.0.0",
-    421614: "3.0.0",
+    421614: "4.0.0",
 };
 
 /**
@@ -89,12 +88,16 @@ export const recoveryModuleVersions: Record<number, string> = {
  */
 export const eip7702AccountAddresses: Record<number, string> = {
     // v2.0.0 — salt keccak256("nihilium-7702-recovery-account-v2"), initcode 0x21d951ef…
+    // Both entries below have been checked to hold byte-identical code.
+    // Sepolia,          deployed 2026-10-16, block 11926545,     Etherscan-verified.
+    11155111: "0xE64f4F8515B872aeEf99989eDFd12759caa0eD6f",
     // Arbitrum Sepolia, deployed 2026-10-07, L2 block 11865045.
     421614: "0xE64f4F8515B872aeEf99989eDFd12759caa0eD6f",
 };
 
 /** Which version each chain in `eip7702AccountAddresses` runs. */
 export const eip7702AccountVersions: Record<number, string> = {
+    11155111: "2.0.0",
     421614: "2.0.0",
 };
 
@@ -136,6 +139,10 @@ export const legacyRecoveryModuleAddresses: Record<string, Record<number, string
         11155111: "0x00339522A395f0d0838Ad5cf979fAdc8B9c6269B",
         42161: "0x00339522A395f0d0838Ad5cf979fAdc8B9c6269B",
     },
+    // v2.0.0 on Sepolia — wall-clock veto, resumes not bound to the attempt. Superseded 2026-10-16.
+    "2.0.0": { 11155111: "0x55c469aBe9D19db9f88ef023af759FF540B3bCD8" },
+    // v3.0.0 on Arbitrum Sepolia — resumes bound to the attempt. Superseded 2026-10-16.
+    "3.0.0": { 421614: "0xb1e4b94804a0E770A8c84C2BD62B2Ee6F93AD4E9" },
 };
 
 /** A security finding that affects a deployed version. Ids refer to the 2026-09-28 audit. */
