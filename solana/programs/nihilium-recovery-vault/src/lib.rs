@@ -13,9 +13,12 @@
 //! **Confinement, unchanged from `RecoveryModule`.** The recovered Nihilium key *assigns* a new
 //! owner — it decides who may operate this vault next — but never becomes the owner, never moves
 //! value, and never makes an arbitrary call. `execute_recovery`'s only effect is
-//! `vault.owner = intent.new_owner` plus the epoch and nonce bump; it moves no lamports and makes
-//! no CPI. That is what makes §15's "raw-rk extraction still yields only the committed, vetoable
-//! rotation" true rather than aspirational, and `tests/` asserts it rather than trusting it.
+//! `vault.owner = intent.new_owner` plus the epoch and nonce bump; it moves no lamports, no tokens,
+//! and makes no CPI. The instructions that *can* move value — `execute_transfer` and
+//! `sweep_state_lamports` for lamports, `execute_token_transfer` for SPL tokens — are all gated on
+//! whoever `owner` currently is, and there is no fourth way out. That is what makes §15's
+//! "raw-rk extraction still yields only the committed, vetoable rotation" true rather than
+//! aspirational, and `tests/` asserts it rather than trusting it.
 //!
 //! **Submission is permissionless where the authority is a signature.** `initiate_recovery`,
 //! `resume` and `execute_recovery` authenticate detached ed25519 signatures rather than the
@@ -28,17 +31,20 @@ use anchor_lang::prelude::*;
 use anchor_lang::solana_program::program::invoke_signed;
 use anchor_lang::solana_program::system_instruction;
 use anchor_lang::solana_program::sysvar::instructions::ID as INSTRUCTIONS_SYSVAR_ID;
+use anchor_spl::token_interface::{
+    transfer_checked, Mint, TokenAccount, TokenInterface, TransferChecked,
+};
 use nihilium_recovery_common::digest::{intent_digest, registration_digest, resume_digest};
 use nihilium_recovery_common::verify::verify_detached;
 
 pub mod state;
 use state::{AttemptAccount, VetoConfigAccount, Vault};
 
-declare_id!("DaLebS3k5gD1k42uGU6LPnSP9qTNwYxaKqLQBb7BqgkG");
+declare_id!("G6fjmpEyDTDSQNW3zmVdgV51yuEEh2Gdf2AUBoZBJh4K");
 
 /// Seed for the vault's state account.
 pub const VAULT_SEED: &[u8] = b"vault";
-/// Seed for the system-owned account that actually holds lamports.
+/// Seed for the system-owned account that holds the vault's lamports and owns its token accounts.
 pub const SOL_SEED: &[u8] = b"sol";
 
 #[program]
@@ -355,12 +361,15 @@ pub mod nihilium_recovery_vault {
         Ok(())
     }
 
-    /// Move lamports out of the vault. **The only instruction that can move value**, and it
-    /// requires the current owner.
+    /// Move lamports out of the vault's `sol` PDA. One of the three instructions that can move
+    /// value, and it requires the current owner.
     ///
     /// Deliberately not reachable by the recovery key, the pause authority, the abort authority or
     /// the resume quorum. That is the confinement property stated in this module's header, and the
     /// reason a recovery rotates `owner` rather than acting on the owner's behalf.
+    ///
+    /// Pays from `vault_sol`, never from the state account: `sweep_state_lamports` is the only path
+    /// that touches the latter, and only above its rent floor.
     pub fn execute_transfer(ctx: Context<ExecuteTransfer>, amount: u64) -> Result<()> {
         let vault = &ctx.accounts.vault;
         require_keys_eq!(ctx.accounts.owner.key(), vault.owner, RecoveryError::NotOwner);
@@ -380,6 +389,161 @@ pub mod nihilium_recovery_vault {
             ],
             &[seeds],
         )?;
+        Ok(())
+    }
+
+    /// Move SPL tokens out of the vault. Another of the three instructions that can move value,
+    /// gated on the current owner on exactly the same terms as `execute_transfer`.
+    ///
+    /// Equally unreachable by the recovery key, the pause authority, the abort authority and the
+    /// resume quorum. Confinement covers tokens exactly as it covers lamports, and `tests/` asserts
+    /// the same four rejections for this instruction as it does for `execute_transfer`.
+    ///
+    /// **Tokens arrive with no instruction at all.** A token account owned by the vault's `sol` PDA
+    /// needs no permission to create and nothing from this program to be credited, so a sender
+    /// derives it as an associated token account and transfers in — with
+    /// `allowOwnerOffCurve: true`, because a PDA is never on the ed25519 curve and the ordinary
+    /// derivation helper rejects it. This is the counterpart of the EVM account receiving an ERC-20
+    /// by plain `transfer` with no hook: the program has no deposit path, no accept-list and no
+    /// rent logic, and only ever moves value out.
+    ///
+    /// **`TransferChecked`, never `Transfer`.** Decimals are read from the mint account rather than
+    /// supplied by the caller, so a client that guessed them cannot silently move the wrong
+    /// quantity. One code path serves both token programs: the CPI is routed to whatever
+    /// `token_program` names, and the base `TransferChecked` layout is byte-identical across them.
+    ///
+    /// **Token-2022 extensions, stated plainly.** Any mint may be pushed into a vault, Token-2022
+    /// included, and this program vets nothing — the same unconditional acceptance the EVM account
+    /// gives every ERC-20. Three consequences follow, none of them fixable from here: a
+    /// `transfer_fee` mint delivers `amount - fee`, so the destination's delta is *not* `amount`; a
+    /// `permanent_delegate` can move the vault's tokens with this program never being invoked; and a
+    /// `transfer_hook` mint requires extra account metas this instruction does not supply, so its
+    /// transfer fails instead of running someone else's hook code — it fails closed, but it fails.
+    /// Whoever chooses the mint owns that choice.
+    pub fn execute_token_transfer(ctx: Context<ExecuteTokenTransfer>, amount: u64) -> Result<()> {
+        let vault = &ctx.accounts.vault;
+        require_keys_eq!(ctx.accounts.owner.key(), vault.owner, RecoveryError::NotOwner);
+        require!(amount > 0, RecoveryError::ZeroTokenAmount);
+        require!(
+            ctx.accounts.source_token.amount >= amount,
+            RecoveryError::InsufficientTokenBalance
+        );
+
+        // The source must belong to *this* vault. `InterfaceAccount` only proves the account is a
+        // token account owned by one of the two token programs, so the ownership and mint bindings
+        // are checked here rather than assumed.
+        require_keys_eq!(
+            ctx.accounts.source_token.owner,
+            ctx.accounts.vault_sol.key(),
+            RecoveryError::TokenAccountNotOwnedByVault
+        );
+        require_keys_eq!(
+            ctx.accounts.source_token.mint,
+            ctx.accounts.mint.key(),
+            RecoveryError::TokenMintMismatch
+        );
+        require_keys_eq!(
+            ctx.accounts.destination_token.mint,
+            ctx.accounts.mint.key(),
+            RecoveryError::TokenMintMismatch
+        );
+        // Both sides must sit under the program this instruction is about to call. Which program
+        // owns a token account is the account's own `owner`, not a field of its state, hence the
+        // `to_account_info()` reads. A classic-Token account paired with a Token-2022
+        // `token_program` would be refused by the token program anyway, but with an opaque
+        // deserialization error rather than this one.
+        require_keys_eq!(
+            *ctx.accounts.source_token.to_account_info().owner,
+            ctx.accounts.token_program.key(),
+            RecoveryError::TokenProgramMismatch
+        );
+        require_keys_eq!(
+            *ctx.accounts.destination_token.to_account_info().owner,
+            ctx.accounts.token_program.key(),
+            RecoveryError::TokenProgramMismatch
+        );
+        require_keys_eq!(
+            *ctx.accounts.mint.to_account_info().owner,
+            ctx.accounts.token_program.key(),
+            RecoveryError::TokenProgramMismatch
+        );
+        // Pointless rather than dangerous: a self-transfer moves nothing and a loopback leaves the
+        // tokens exactly as stuck as they were. Refusing both keeps a caller from believing a
+        // withdrawal succeeded when it only paid a fee.
+        require!(
+            ctx.accounts.source_token.key() != ctx.accounts.destination_token.key(),
+            RecoveryError::SameTokenAccount
+        );
+        require!(
+            ctx.accounts.destination_token.owner != ctx.accounts.vault_sol.key(),
+            RecoveryError::DestinationIsVault
+        );
+
+        let vault_key = vault.key();
+        let seeds: &[&[u8]] = &[SOL_SEED, vault_key.as_ref(), &[vault.sol_bump]];
+        transfer_checked(
+            CpiContext::new_with_signer(
+                ctx.accounts.token_program.to_account_info(),
+                TransferChecked {
+                    from: ctx.accounts.source_token.to_account_info(),
+                    mint: ctx.accounts.mint.to_account_info(),
+                    to: ctx.accounts.destination_token.to_account_info(),
+                    authority: ctx.accounts.vault_sol.to_account_info(),
+                },
+                &[seeds],
+            ),
+            amount,
+            ctx.accounts.mint.decimals,
+        )?;
+        Ok(())
+    }
+
+    /// Sweep stranded lamports out of the vault's *state* account. The third instruction that can
+    /// move value, gated on the current owner on exactly the same terms as the other two.
+    ///
+    /// **Why this exists.** `execute_transfer` pays from the `sol` PDA, and that is where a SOL
+    /// deposit belongs. Lamports sent to the vault address instead are credited to the account
+    /// holding the `Vault` struct, which this program owns rather than the system program: no
+    /// transfer signed by anyone can reach them, and until now nothing here read them either. They
+    /// were unrecoverable. `execute_token_transfer` closed the token half of that stuck-value
+    /// finding and this closes the lamport half.
+    ///
+    /// **Everything above the rent floor, and only that.** The state account *is* the vault's
+    /// state, so it must stay rent-exempt or the vault's own data becomes the thing that gets
+    /// reclaimed. The sweep therefore moves `lamports - Rent::minimum_balance(data_len)` and leaves
+    /// the floor standing. The floor comes from the rent sysvar rather than a constant: it depends
+    /// on the account's byte size and the cluster's rate, and hardcoding either would be wrong on
+    /// another cluster or after a rate change. There is no amount argument because a partial sweep
+    /// of stray dust has no use — anything the owner means to spend deliberately should be funded
+    /// through `vault_sol` and sent by `execute_transfer`.
+    ///
+    /// **No CPI.** A program may reduce the lamports of an account it owns — the same mechanism
+    /// Anchor's own `close` relies on — so the state account is debited and the destination
+    /// credited directly, with no system program involvement.
+    ///
+    /// **The destination has to be rent-exempt already.** The runtime rejects any transaction that
+    /// leaves an account it credited below the rent-exempt minimum, so sweeping a small amount into
+    /// a brand-new wallet fails with "insufficient funds for rent" rather than with one of this
+    /// program's errors. `execute_transfer` leaves the same rule to the runtime for the same
+    /// reason — re-checking it here would only duplicate a cluster-wide invariant — but a sweep's
+    /// dust is small by definition, so a caller sweeping to a fresh address funds it first.
+    pub fn sweep_state_lamports(ctx: Context<SweepStateLamports>) -> Result<()> {
+        let vault = &ctx.accounts.vault;
+        require_keys_eq!(ctx.accounts.owner.key(), vault.owner, RecoveryError::NotOwner);
+        require_keys_neq!(
+            ctx.accounts.destination.key(),
+            vault.key(),
+            RecoveryError::SweepDestinationIsVault
+        );
+
+        let vault_info = vault.to_account_info();
+        let floor = Rent::get()?.minimum_balance(vault_info.data_len());
+        let spendable = vault_info.get_lamports().saturating_sub(floor);
+        require!(spendable > 0, RecoveryError::NothingToSweep);
+
+        **vault_info.try_borrow_mut_lamports()? -= spendable;
+        let destination_info = ctx.accounts.destination.to_account_info();
+        **destination_info.try_borrow_mut_lamports()? += spendable;
         Ok(())
     }
 
@@ -442,8 +606,9 @@ pub struct CreateVault<'info> {
         bump,
     )]
     pub vault: Account<'info, Vault>,
-    /// CHECK: a system-owned PDA that only ever holds lamports. Derived here so its bump can be
-    /// stored; never written to by this program except through a signed system transfer.
+    /// CHECK: a system-owned PDA that holds the vault's lamports and owns its token accounts.
+    /// Derived here so its bump can be stored; never written to by this program except through a
+    /// signed system transfer, and it signs for token withdrawals from the same seeds.
     #[account(seeds = [SOL_SEED, vault.key().as_ref()], bump)]
     pub vault_sol: UncheckedAccount<'info>,
     pub system_program: Program<'info, System>,
@@ -510,6 +675,50 @@ pub struct ExecuteTransfer<'info> {
     #[account(mut)]
     pub destination: UncheckedAccount<'info>,
     pub system_program: Program<'info, System>,
+}
+
+/// Accounts for `execute_token_transfer`.
+///
+/// **The vault's token accounts are owned by the same `sol` PDA that holds its lamports**, which is
+/// why this adds no account and no stored field. A token account's `owner` is just an address, and
+/// `invoke_signed` signs for the PDA from the same `[SOL_SEED, vault, bump]` seeds
+/// `execute_transfer` already uses — so recovery rotates the owner without any token holding having
+/// to be re-pointed, and the `Vault` layout the SDK decoders mirror stays put.
+///
+/// `vault_sol` is deliberately **not** `mut` here: the token program never writes to the owner
+/// account, and an instruction that claims fewer privileges is the cheaper thing to audit.
+#[derive(Accounts)]
+pub struct ExecuteTokenTransfer<'info> {
+    pub vault: Account<'info, Vault>,
+    pub owner: Signer<'info>,
+    /// CHECK: the vault PDA that owns its token accounts and signs for them; verified by seeds.
+    #[account(seeds = [SOL_SEED, vault.key().as_ref()], bump = vault.sol_bump)]
+    pub vault_sol: UncheckedAccount<'info>,
+    #[account(mut)]
+    pub source_token: InterfaceAccount<'info, TokenAccount>,
+    /// Read-only: `TransferChecked` names the mint read-only in both token programs, and the CPI
+    /// cannot ask for more writability than the outer instruction granted.
+    pub mint: InterfaceAccount<'info, Mint>,
+    #[account(mut)]
+    pub destination_token: InterfaceAccount<'info, TokenAccount>,
+    /// `Interface` rather than `Program`: it accepts exactly the two real token program ids, so a
+    /// caller cannot substitute a program of their own shaping.
+    pub token_program: Interface<'info, TokenInterface>,
+}
+
+/// Accounts for `sweep_state_lamports`.
+///
+/// Only three accounts, and no `system_program`: the debit is a program adjusting the lamports of
+/// an account it owns, which needs no CPI. `vault` is `mut` for that reason — this is the one
+/// instruction here that writes the state account's *balance* rather than its data.
+#[derive(Accounts)]
+pub struct SweepStateLamports<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    pub owner: Signer<'info>,
+    /// CHECK: wherever the owner is sending the stranded lamports.
+    #[account(mut)]
+    pub destination: UncheckedAccount<'info>,
 }
 
 #[derive(Accounts)]
@@ -679,4 +888,22 @@ pub enum RecoveryError {
     PauseBudgetExhausted,
     #[msg("the recovery owner cannot also hold a veto role")]
     RecoveryOwnerHoldsVetoRole,
+    #[msg("a token withdrawal of zero moves nothing")]
+    ZeroTokenAmount,
+    #[msg("the vault's token account does not hold that many tokens")]
+    InsufficientTokenBalance,
+    #[msg("the token account and the mint do not match")]
+    TokenMintMismatch,
+    #[msg("that token account is not owned by this vault")]
+    TokenAccountNotOwnedByVault,
+    #[msg("the token accounts and the mint are not all under the named token program")]
+    TokenProgramMismatch,
+    #[msg("source and destination are the same token account")]
+    SameTokenAccount,
+    #[msg("the destination token account belongs to this vault, so nothing would leave it")]
+    DestinationIsVault,
+    #[msg("nothing sits above the vault state account's rent-exempt minimum, so there is nothing to sweep")]
+    NothingToSweep,
+    #[msg("the destination is the vault state account itself, so nothing would leave it")]
+    SweepDestinationIsVault,
 }

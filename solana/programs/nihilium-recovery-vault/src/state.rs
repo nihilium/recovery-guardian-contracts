@@ -70,7 +70,8 @@ pub struct AttemptAccount {
 impl AttemptAccount {
     pub fn to_veto(self) -> gradual_veto::Attempt {
         gradual_veto::Attempt {
-            state: gradual_veto::State::from_ordinal(self.state).unwrap_or(gradual_veto::State::None),
+            state: gradual_veto::State::from_ordinal(self.state)
+                .unwrap_or(gradual_veto::State::None),
             accrued_seconds: self.accrued_seconds,
             paused_seconds: self.paused_seconds,
             checkpoint_time: self.checkpoint_time,
@@ -135,6 +136,9 @@ pub struct Vault {
     /// False until `register` has bound a recovery key and a veto configuration.
     pub registered: bool,
     pub bump: u8,
-    /// Bump for the lamport-holding PDA, so `execute_transfer` can sign for it.
+    /// Bump for the `sol` PDA, so `execute_transfer` and `execute_token_transfer` can both sign for
+    /// it. The layout is unchanged by token support: token accounts ride on this same PDA rather
+    /// than gaining one of their own, which is what keeps the account layout the SDK decoders
+    /// mirror exactly as it was.
     pub sol_bump: u8,
 }

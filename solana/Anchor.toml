@@ -6,7 +6,7 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-nihilium_recovery_vault = "DaLebS3k5gD1k42uGU6LPnSP9qTNwYxaKqLQBb7BqgkG"
+nihilium_recovery_vault = "G6fjmpEyDTDSQNW3zmVdgV51yuEEh2Gdf2AUBoZBJh4K"
 
 [registry]
 url = "https://api.apr.dev"

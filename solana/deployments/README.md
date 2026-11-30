@@ -42,6 +42,18 @@ room to grow. `dataLength` in each record is the *account* size, not the binary'
 | devnet | `DaLebS3k5gD1k42uGU6LPnSP9qTNwYxaKqLQBb7BqgkG` | no — upgrade authority retained for iteration |
 | mainnet-beta | not deployed | — |
 
+### Built, not deployed
+
+`G6fjmpEyDTDSQNW3zmVdgV51yuEEh2Gdf2AUBoZBJh4K` is the 0.8.0 SPL-token build, and it has a new id
+rather than an upgrade lineage. Two independent reasons: the binary is 363,248 bytes against the
+349,736-byte account the devnet row above was sized to, so it would not have fitted without an
+`solana program extend` planned in advance; and a program id is a keypair, not a function of the
+source, so the running program cannot become that code at all.
+
+No record here names it, deliberately — an id in this directory is a claim about a chain, and that
+claim is not true yet. `bindings/index.ts` lists it under `recoveryVaultProgramIds.devnet`, so the
+address book runs one build ahead of the chain until this is deployed and recorded.
+
 ### Cluster tags are not interchangeable
 
 Each build bakes in one `CLUSTER_TAG` and folds it into every digest, standing in for the
