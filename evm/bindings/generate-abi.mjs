@@ -20,6 +20,8 @@ const CONTRACTS = [
     { file: "RecoveryModule.sol", name: "RecoveryModule", export: "recoveryModuleAbi" },
     { file: "GradualVeto.sol", name: "GradualVeto", export: "gradualVetoAbi" },
     { file: "Eip7702RecoveryAccount.sol", name: "Eip7702RecoveryAccount", export: "eip7702RecoveryAccountAbi" },
+    { file: "GuardianFactory.sol", name: "GuardianFactory", export: "guardianFactoryAbi" },
+    { file: "RecoveryGuardian.sol", name: "RecoveryGuardian", export: "recoveryGuardianAbi" },
 ];
 
 const parts = CONTRACTS.map(({ file, name, export: exportName }) => {

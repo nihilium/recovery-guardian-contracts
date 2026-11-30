@@ -724,6 +724,17 @@ export const recoveryModuleAbi = [
     },
     {
         "type": "error",
+        "name": "ValidatorAlreadyInstalled",
+        "inputs": [
+            {
+                "name": "validator",
+                "type": "address",
+                "internalType": "address"
+            }
+        ]
+    },
+    {
+        "type": "error",
         "name": "WrongAccount",
         "inputs": []
     },
@@ -1782,5 +1793,1631 @@ export const eip7702RecoveryAccountAbi = [
         "type": "error",
         "name": "ZeroRecoveryOwner",
         "inputs": []
+    }
+] as const;
+
+/** ABI of `GuardianFactory`, from the Forge build artifact. */
+export const guardianFactoryAbi = [
+    {
+        "type": "constructor",
+        "inputs": [],
+        "stateMutability": "nonpayable"
+    },
+    {
+        "type": "function",
+        "name": "cloneArgs",
+        "inputs": [
+            {
+                "name": "config",
+                "type": "tuple",
+                "internalType": "struct GuardianHashing.GuardianConfig",
+                "components": [
+                    {
+                        "name": "account",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "recoveryOwner",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "pauseAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "abortAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "resumeMembers",
+                        "type": "address[]",
+                        "internalType": "address[]"
+                    },
+                    {
+                        "name": "resumeThreshold",
+                        "type": "uint8",
+                        "internalType": "uint8"
+                    },
+                    {
+                        "name": "timelockSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "pauseCeilingSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "salt",
+                        "type": "bytes32",
+                        "internalType": "bytes32"
+                    }
+                ]
+            }
+        ],
+        "outputs": [
+            {
+                "name": "",
+                "type": "bytes",
+                "internalType": "bytes"
+            }
+        ],
+        "stateMutability": "pure"
+    },
+    {
+        "type": "function",
+        "name": "deploy",
+        "inputs": [
+            {
+                "name": "config",
+                "type": "tuple",
+                "internalType": "struct GuardianHashing.GuardianConfig",
+                "components": [
+                    {
+                        "name": "account",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "recoveryOwner",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "pauseAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "abortAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "resumeMembers",
+                        "type": "address[]",
+                        "internalType": "address[]"
+                    },
+                    {
+                        "name": "resumeThreshold",
+                        "type": "uint8",
+                        "internalType": "uint8"
+                    },
+                    {
+                        "name": "timelockSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "pauseCeilingSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "salt",
+                        "type": "bytes32",
+                        "internalType": "bytes32"
+                    }
+                ]
+            }
+        ],
+        "outputs": [
+            {
+                "name": "guardian",
+                "type": "address",
+                "internalType": "address"
+            }
+        ],
+        "stateMutability": "nonpayable"
+    },
+    {
+        "type": "function",
+        "name": "deployAndInitiate",
+        "inputs": [
+            {
+                "name": "config",
+                "type": "tuple",
+                "internalType": "struct GuardianHashing.GuardianConfig",
+                "components": [
+                    {
+                        "name": "account",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "recoveryOwner",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "pauseAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "abortAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "resumeMembers",
+                        "type": "address[]",
+                        "internalType": "address[]"
+                    },
+                    {
+                        "name": "resumeThreshold",
+                        "type": "uint8",
+                        "internalType": "uint8"
+                    },
+                    {
+                        "name": "timelockSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "pauseCeilingSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "salt",
+                        "type": "bytes32",
+                        "internalType": "bytes32"
+                    }
+                ]
+            },
+            {
+                "name": "intent",
+                "type": "tuple",
+                "internalType": "struct GuardianHashing.Intent",
+                "components": [
+                    {
+                        "name": "nonce",
+                        "type": "uint256",
+                        "internalType": "uint256"
+                    },
+                    {
+                        "name": "calls",
+                        "type": "tuple[]",
+                        "internalType": "struct GuardianHashing.Call[]",
+                        "components": [
+                            {
+                                "name": "target",
+                                "type": "address",
+                                "internalType": "address"
+                            },
+                            {
+                                "name": "data",
+                                "type": "bytes",
+                                "internalType": "bytes"
+                            }
+                        ]
+                    },
+                    {
+                        "name": "approvals",
+                        "type": "bytes32[]",
+                        "internalType": "bytes32[]"
+                    },
+                    {
+                        "name": "expiry",
+                        "type": "uint48",
+                        "internalType": "uint48"
+                    }
+                ]
+            },
+            {
+                "name": "signature",
+                "type": "bytes",
+                "internalType": "bytes"
+            }
+        ],
+        "outputs": [
+            {
+                "name": "guardian",
+                "type": "address",
+                "internalType": "address"
+            }
+        ],
+        "stateMutability": "nonpayable"
+    },
+    {
+        "type": "function",
+        "name": "hashConfig",
+        "inputs": [
+            {
+                "name": "config",
+                "type": "tuple",
+                "internalType": "struct GuardianHashing.GuardianConfig",
+                "components": [
+                    {
+                        "name": "account",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "recoveryOwner",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "pauseAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "abortAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "resumeMembers",
+                        "type": "address[]",
+                        "internalType": "address[]"
+                    },
+                    {
+                        "name": "resumeThreshold",
+                        "type": "uint8",
+                        "internalType": "uint8"
+                    },
+                    {
+                        "name": "timelockSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "pauseCeilingSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "salt",
+                        "type": "bytes32",
+                        "internalType": "bytes32"
+                    }
+                ]
+            }
+        ],
+        "outputs": [
+            {
+                "name": "",
+                "type": "bytes32",
+                "internalType": "bytes32"
+            }
+        ],
+        "stateMutability": "pure"
+    },
+    {
+        "type": "function",
+        "name": "implementation",
+        "inputs": [],
+        "outputs": [
+            {
+                "name": "",
+                "type": "address",
+                "internalType": "contract RecoveryGuardian"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "initCodeHash",
+        "inputs": [
+            {
+                "name": "config",
+                "type": "tuple",
+                "internalType": "struct GuardianHashing.GuardianConfig",
+                "components": [
+                    {
+                        "name": "account",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "recoveryOwner",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "pauseAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "abortAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "resumeMembers",
+                        "type": "address[]",
+                        "internalType": "address[]"
+                    },
+                    {
+                        "name": "resumeThreshold",
+                        "type": "uint8",
+                        "internalType": "uint8"
+                    },
+                    {
+                        "name": "timelockSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "pauseCeilingSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "salt",
+                        "type": "bytes32",
+                        "internalType": "bytes32"
+                    }
+                ]
+            }
+        ],
+        "outputs": [
+            {
+                "name": "",
+                "type": "bytes32",
+                "internalType": "bytes32"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "intentDigest",
+        "inputs": [
+            {
+                "name": "config",
+                "type": "tuple",
+                "internalType": "struct GuardianHashing.GuardianConfig",
+                "components": [
+                    {
+                        "name": "account",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "recoveryOwner",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "pauseAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "abortAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "resumeMembers",
+                        "type": "address[]",
+                        "internalType": "address[]"
+                    },
+                    {
+                        "name": "resumeThreshold",
+                        "type": "uint8",
+                        "internalType": "uint8"
+                    },
+                    {
+                        "name": "timelockSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "pauseCeilingSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "salt",
+                        "type": "bytes32",
+                        "internalType": "bytes32"
+                    }
+                ]
+            },
+            {
+                "name": "intent",
+                "type": "tuple",
+                "internalType": "struct GuardianHashing.Intent",
+                "components": [
+                    {
+                        "name": "nonce",
+                        "type": "uint256",
+                        "internalType": "uint256"
+                    },
+                    {
+                        "name": "calls",
+                        "type": "tuple[]",
+                        "internalType": "struct GuardianHashing.Call[]",
+                        "components": [
+                            {
+                                "name": "target",
+                                "type": "address",
+                                "internalType": "address"
+                            },
+                            {
+                                "name": "data",
+                                "type": "bytes",
+                                "internalType": "bytes"
+                            }
+                        ]
+                    },
+                    {
+                        "name": "approvals",
+                        "type": "bytes32[]",
+                        "internalType": "bytes32[]"
+                    },
+                    {
+                        "name": "expiry",
+                        "type": "uint48",
+                        "internalType": "uint48"
+                    }
+                ]
+            }
+        ],
+        "outputs": [
+            {
+                "name": "",
+                "type": "bytes32",
+                "internalType": "bytes32"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "name",
+        "inputs": [],
+        "outputs": [
+            {
+                "name": "",
+                "type": "string",
+                "internalType": "string"
+            }
+        ],
+        "stateMutability": "pure"
+    },
+    {
+        "type": "function",
+        "name": "predict",
+        "inputs": [
+            {
+                "name": "config",
+                "type": "tuple",
+                "internalType": "struct GuardianHashing.GuardianConfig",
+                "components": [
+                    {
+                        "name": "account",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "recoveryOwner",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "pauseAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "abortAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "resumeMembers",
+                        "type": "address[]",
+                        "internalType": "address[]"
+                    },
+                    {
+                        "name": "resumeThreshold",
+                        "type": "uint8",
+                        "internalType": "uint8"
+                    },
+                    {
+                        "name": "timelockSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "pauseCeilingSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "salt",
+                        "type": "bytes32",
+                        "internalType": "bytes32"
+                    }
+                ]
+            }
+        ],
+        "outputs": [
+            {
+                "name": "",
+                "type": "address",
+                "internalType": "address"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "version",
+        "inputs": [],
+        "outputs": [
+            {
+                "name": "",
+                "type": "string",
+                "internalType": "string"
+            }
+        ],
+        "stateMutability": "pure"
+    },
+    {
+        "type": "event",
+        "name": "GuardianDeployed",
+        "inputs": [
+            {
+                "name": "account",
+                "type": "address",
+                "indexed": true,
+                "internalType": "address"
+            },
+            {
+                "name": "guardian",
+                "type": "address",
+                "indexed": true,
+                "internalType": "address"
+            },
+            {
+                "name": "configHash",
+                "type": "bytes32",
+                "indexed": true,
+                "internalType": "bytes32"
+            },
+            {
+                "name": "config",
+                "type": "tuple",
+                "indexed": false,
+                "internalType": "struct GuardianHashing.GuardianConfig",
+                "components": [
+                    {
+                        "name": "account",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "recoveryOwner",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "pauseAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "abortAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "resumeMembers",
+                        "type": "address[]",
+                        "internalType": "address[]"
+                    },
+                    {
+                        "name": "resumeThreshold",
+                        "type": "uint8",
+                        "internalType": "uint8"
+                    },
+                    {
+                        "name": "timelockSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "pauseCeilingSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "salt",
+                        "type": "bytes32",
+                        "internalType": "bytes32"
+                    }
+                ]
+            }
+        ],
+        "anonymous": false
+    },
+    {
+        "type": "error",
+        "name": "InvalidConfig",
+        "inputs": [
+            {
+                "name": "reason",
+                "type": "string",
+                "internalType": "string"
+            }
+        ]
+    },
+    {
+        "type": "error",
+        "name": "TooManyResumeMembers",
+        "inputs": [
+            {
+                "name": "max",
+                "type": "uint256",
+                "internalType": "uint256"
+            },
+            {
+                "name": "supplied",
+                "type": "uint256",
+                "internalType": "uint256"
+            }
+        ]
+    },
+    {
+        "type": "error",
+        "name": "ZeroRecoveryOwner",
+        "inputs": []
+    }
+] as const;
+
+/** ABI of `RecoveryGuardian`, from the Forge build artifact. */
+export const recoveryGuardianAbi = [
+    {
+        "type": "constructor",
+        "inputs": [],
+        "stateMutability": "nonpayable"
+    },
+    {
+        "type": "function",
+        "name": "MAX_RESUME_MEMBERS",
+        "inputs": [],
+        "outputs": [
+            {
+                "name": "",
+                "type": "uint256",
+                "internalType": "uint256"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "abort",
+        "inputs": [
+            {
+                "name": "config",
+                "type": "tuple",
+                "internalType": "struct GuardianHashing.GuardianConfig",
+                "components": [
+                    {
+                        "name": "account",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "recoveryOwner",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "pauseAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "abortAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "resumeMembers",
+                        "type": "address[]",
+                        "internalType": "address[]"
+                    },
+                    {
+                        "name": "resumeThreshold",
+                        "type": "uint8",
+                        "internalType": "uint8"
+                    },
+                    {
+                        "name": "timelockSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "pauseCeilingSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "salt",
+                        "type": "bytes32",
+                        "internalType": "bytes32"
+                    }
+                ]
+            }
+        ],
+        "outputs": [],
+        "stateMutability": "nonpayable"
+    },
+    {
+        "type": "function",
+        "name": "attemptOf",
+        "inputs": [],
+        "outputs": [
+            {
+                "name": "intentHash",
+                "type": "bytes32",
+                "internalType": "bytes32"
+            },
+            {
+                "name": "projected",
+                "type": "uint8",
+                "internalType": "enum GradualVeto.State"
+            },
+            {
+                "name": "stored",
+                "type": "uint8",
+                "internalType": "enum GradualVeto.State"
+            },
+            {
+                "name": "accruedSeconds",
+                "type": "uint64",
+                "internalType": "uint64"
+            },
+            {
+                "name": "pausedSeconds",
+                "type": "uint64",
+                "internalType": "uint64"
+            },
+            {
+                "name": "checkpointTime",
+                "type": "uint64",
+                "internalType": "uint64"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "attemptSeq",
+        "inputs": [],
+        "outputs": [
+            {
+                "name": "",
+                "type": "uint256",
+                "internalType": "uint256"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "clock",
+        "inputs": [],
+        "outputs": [
+            {
+                "name": "timelockSeconds",
+                "type": "uint64",
+                "internalType": "uint64"
+            },
+            {
+                "name": "pauseCeilingSeconds",
+                "type": "uint64",
+                "internalType": "uint64"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "configHash",
+        "inputs": [],
+        "outputs": [
+            {
+                "name": "hash",
+                "type": "bytes32",
+                "internalType": "bytes32"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "execute",
+        "inputs": [
+            {
+                "name": "config",
+                "type": "tuple",
+                "internalType": "struct GuardianHashing.GuardianConfig",
+                "components": [
+                    {
+                        "name": "account",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "recoveryOwner",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "pauseAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "abortAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "resumeMembers",
+                        "type": "address[]",
+                        "internalType": "address[]"
+                    },
+                    {
+                        "name": "resumeThreshold",
+                        "type": "uint8",
+                        "internalType": "uint8"
+                    },
+                    {
+                        "name": "timelockSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "pauseCeilingSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "salt",
+                        "type": "bytes32",
+                        "internalType": "bytes32"
+                    }
+                ]
+            },
+            {
+                "name": "intent",
+                "type": "tuple",
+                "internalType": "struct GuardianHashing.Intent",
+                "components": [
+                    {
+                        "name": "nonce",
+                        "type": "uint256",
+                        "internalType": "uint256"
+                    },
+                    {
+                        "name": "calls",
+                        "type": "tuple[]",
+                        "internalType": "struct GuardianHashing.Call[]",
+                        "components": [
+                            {
+                                "name": "target",
+                                "type": "address",
+                                "internalType": "address"
+                            },
+                            {
+                                "name": "data",
+                                "type": "bytes",
+                                "internalType": "bytes"
+                            }
+                        ]
+                    },
+                    {
+                        "name": "approvals",
+                        "type": "bytes32[]",
+                        "internalType": "bytes32[]"
+                    },
+                    {
+                        "name": "expiry",
+                        "type": "uint48",
+                        "internalType": "uint48"
+                    }
+                ]
+            }
+        ],
+        "outputs": [],
+        "stateMutability": "nonpayable"
+    },
+    {
+        "type": "function",
+        "name": "factory",
+        "inputs": [],
+        "outputs": [
+            {
+                "name": "",
+                "type": "address",
+                "internalType": "address"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "hashIntent",
+        "inputs": [
+            {
+                "name": "intent",
+                "type": "tuple",
+                "internalType": "struct GuardianHashing.Intent",
+                "components": [
+                    {
+                        "name": "nonce",
+                        "type": "uint256",
+                        "internalType": "uint256"
+                    },
+                    {
+                        "name": "calls",
+                        "type": "tuple[]",
+                        "internalType": "struct GuardianHashing.Call[]",
+                        "components": [
+                            {
+                                "name": "target",
+                                "type": "address",
+                                "internalType": "address"
+                            },
+                            {
+                                "name": "data",
+                                "type": "bytes",
+                                "internalType": "bytes"
+                            }
+                        ]
+                    },
+                    {
+                        "name": "approvals",
+                        "type": "bytes32[]",
+                        "internalType": "bytes32[]"
+                    },
+                    {
+                        "name": "expiry",
+                        "type": "uint48",
+                        "internalType": "uint48"
+                    }
+                ]
+            }
+        ],
+        "outputs": [
+            {
+                "name": "",
+                "type": "bytes32",
+                "internalType": "bytes32"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "initiate",
+        "inputs": [
+            {
+                "name": "config",
+                "type": "tuple",
+                "internalType": "struct GuardianHashing.GuardianConfig",
+                "components": [
+                    {
+                        "name": "account",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "recoveryOwner",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "pauseAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "abortAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "resumeMembers",
+                        "type": "address[]",
+                        "internalType": "address[]"
+                    },
+                    {
+                        "name": "resumeThreshold",
+                        "type": "uint8",
+                        "internalType": "uint8"
+                    },
+                    {
+                        "name": "timelockSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "pauseCeilingSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "salt",
+                        "type": "bytes32",
+                        "internalType": "bytes32"
+                    }
+                ]
+            },
+            {
+                "name": "intent",
+                "type": "tuple",
+                "internalType": "struct GuardianHashing.Intent",
+                "components": [
+                    {
+                        "name": "nonce",
+                        "type": "uint256",
+                        "internalType": "uint256"
+                    },
+                    {
+                        "name": "calls",
+                        "type": "tuple[]",
+                        "internalType": "struct GuardianHashing.Call[]",
+                        "components": [
+                            {
+                                "name": "target",
+                                "type": "address",
+                                "internalType": "address"
+                            },
+                            {
+                                "name": "data",
+                                "type": "bytes",
+                                "internalType": "bytes"
+                            }
+                        ]
+                    },
+                    {
+                        "name": "approvals",
+                        "type": "bytes32[]",
+                        "internalType": "bytes32[]"
+                    },
+                    {
+                        "name": "expiry",
+                        "type": "uint48",
+                        "internalType": "uint48"
+                    }
+                ]
+            },
+            {
+                "name": "signature",
+                "type": "bytes",
+                "internalType": "bytes"
+            }
+        ],
+        "outputs": [],
+        "stateMutability": "nonpayable"
+    },
+    {
+        "type": "function",
+        "name": "isApproved",
+        "inputs": [
+            {
+                "name": "hash",
+                "type": "bytes32",
+                "internalType": "bytes32"
+            }
+        ],
+        "outputs": [
+            {
+                "name": "",
+                "type": "bool",
+                "internalType": "bool"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "isValidSignature",
+        "inputs": [
+            {
+                "name": "hash",
+                "type": "bytes32",
+                "internalType": "bytes32"
+            },
+            {
+                "name": "",
+                "type": "bytes",
+                "internalType": "bytes"
+            }
+        ],
+        "outputs": [
+            {
+                "name": "",
+                "type": "bytes4",
+                "internalType": "bytes4"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "name",
+        "inputs": [],
+        "outputs": [
+            {
+                "name": "",
+                "type": "string",
+                "internalType": "string"
+            }
+        ],
+        "stateMutability": "pure"
+    },
+    {
+        "type": "function",
+        "name": "nonce",
+        "inputs": [],
+        "outputs": [
+            {
+                "name": "",
+                "type": "uint256",
+                "internalType": "uint256"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "pause",
+        "inputs": [
+            {
+                "name": "config",
+                "type": "tuple",
+                "internalType": "struct GuardianHashing.GuardianConfig",
+                "components": [
+                    {
+                        "name": "account",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "recoveryOwner",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "pauseAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "abortAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "resumeMembers",
+                        "type": "address[]",
+                        "internalType": "address[]"
+                    },
+                    {
+                        "name": "resumeThreshold",
+                        "type": "uint8",
+                        "internalType": "uint8"
+                    },
+                    {
+                        "name": "timelockSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "pauseCeilingSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "salt",
+                        "type": "bytes32",
+                        "internalType": "bytes32"
+                    }
+                ]
+            }
+        ],
+        "outputs": [],
+        "stateMutability": "nonpayable"
+    },
+    {
+        "type": "function",
+        "name": "resume",
+        "inputs": [
+            {
+                "name": "config",
+                "type": "tuple",
+                "internalType": "struct GuardianHashing.GuardianConfig",
+                "components": [
+                    {
+                        "name": "account",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "recoveryOwner",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "pauseAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "abortAuthority",
+                        "type": "address",
+                        "internalType": "address"
+                    },
+                    {
+                        "name": "resumeMembers",
+                        "type": "address[]",
+                        "internalType": "address[]"
+                    },
+                    {
+                        "name": "resumeThreshold",
+                        "type": "uint8",
+                        "internalType": "uint8"
+                    },
+                    {
+                        "name": "timelockSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "pauseCeilingSeconds",
+                        "type": "uint64",
+                        "internalType": "uint64"
+                    },
+                    {
+                        "name": "salt",
+                        "type": "bytes32",
+                        "internalType": "bytes32"
+                    }
+                ]
+            },
+            {
+                "name": "signers",
+                "type": "address[]",
+                "internalType": "address[]"
+            },
+            {
+                "name": "signatures",
+                "type": "bytes[]",
+                "internalType": "bytes[]"
+            }
+        ],
+        "outputs": [],
+        "stateMutability": "nonpayable"
+    },
+    {
+        "type": "function",
+        "name": "resumeDigest",
+        "inputs": [],
+        "outputs": [
+            {
+                "name": "",
+                "type": "bytes32",
+                "internalType": "bytes32"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "spent",
+        "inputs": [],
+        "outputs": [
+            {
+                "name": "",
+                "type": "bool",
+                "internalType": "bool"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "stateOf",
+        "inputs": [],
+        "outputs": [
+            {
+                "name": "",
+                "type": "uint8",
+                "internalType": "enum GradualVeto.State"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "version",
+        "inputs": [],
+        "outputs": [
+            {
+                "name": "",
+                "type": "string",
+                "internalType": "string"
+            }
+        ],
+        "stateMutability": "pure"
+    },
+    {
+        "type": "event",
+        "name": "RecoveryAborted",
+        "inputs": [
+            {
+                "name": "intentHash",
+                "type": "bytes32",
+                "indexed": true,
+                "internalType": "bytes32"
+            }
+        ],
+        "anonymous": false
+    },
+    {
+        "type": "event",
+        "name": "RecoveryExecuted",
+        "inputs": [
+            {
+                "name": "intentHash",
+                "type": "bytes32",
+                "indexed": true,
+                "internalType": "bytes32"
+            }
+        ],
+        "anonymous": false
+    },
+    {
+        "type": "event",
+        "name": "RecoveryInitiated",
+        "inputs": [
+            {
+                "name": "intentHash",
+                "type": "bytes32",
+                "indexed": true,
+                "internalType": "bytes32"
+            },
+            {
+                "name": "nonce",
+                "type": "uint256",
+                "indexed": true,
+                "internalType": "uint256"
+            },
+            {
+                "name": "intent",
+                "type": "tuple",
+                "indexed": false,
+                "internalType": "struct GuardianHashing.Intent",
+                "components": [
+                    {
+                        "name": "nonce",
+                        "type": "uint256",
+                        "internalType": "uint256"
+                    },
+                    {
+                        "name": "calls",
+                        "type": "tuple[]",
+                        "internalType": "struct GuardianHashing.Call[]",
+                        "components": [
+                            {
+                                "name": "target",
+                                "type": "address",
+                                "internalType": "address"
+                            },
+                            {
+                                "name": "data",
+                                "type": "bytes",
+                                "internalType": "bytes"
+                            }
+                        ]
+                    },
+                    {
+                        "name": "approvals",
+                        "type": "bytes32[]",
+                        "internalType": "bytes32[]"
+                    },
+                    {
+                        "name": "expiry",
+                        "type": "uint48",
+                        "internalType": "uint48"
+                    }
+                ]
+            }
+        ],
+        "anonymous": false
+    },
+    {
+        "type": "event",
+        "name": "RecoveryPaused",
+        "inputs": [
+            {
+                "name": "intentHash",
+                "type": "bytes32",
+                "indexed": true,
+                "internalType": "bytes32"
+            }
+        ],
+        "anonymous": false
+    },
+    {
+        "type": "event",
+        "name": "RecoveryResumed",
+        "inputs": [
+            {
+                "name": "intentHash",
+                "type": "bytes32",
+                "indexed": true,
+                "internalType": "bytes32"
+            }
+        ],
+        "anonymous": false
+    },
+    {
+        "type": "error",
+        "name": "AlreadyTerminal",
+        "inputs": []
+    },
+    {
+        "type": "error",
+        "name": "AttemptInFlight",
+        "inputs": []
+    },
+    {
+        "type": "error",
+        "name": "BadSignature",
+        "inputs": []
+    },
+    {
+        "type": "error",
+        "name": "CallReverted",
+        "inputs": [
+            {
+                "name": "index",
+                "type": "uint256",
+                "internalType": "uint256"
+            },
+            {
+                "name": "returnData",
+                "type": "bytes",
+                "internalType": "bytes"
+            }
+        ]
+    },
+    {
+        "type": "error",
+        "name": "DuplicateResumeSigner",
+        "inputs": [
+            {
+                "name": "signer",
+                "type": "address",
+                "internalType": "address"
+            }
+        ]
+    },
+    {
+        "type": "error",
+        "name": "EmptyIntent",
+        "inputs": []
+    },
+    {
+        "type": "error",
+        "name": "IntentExpired",
+        "inputs": []
+    },
+    {
+        "type": "error",
+        "name": "NoAttempt",
+        "inputs": []
+    },
+    {
+        "type": "error",
+        "name": "NotAClone",
+        "inputs": []
+    },
+    {
+        "type": "error",
+        "name": "NotAbortAuthority",
+        "inputs": []
+    },
+    {
+        "type": "error",
+        "name": "NotExecutable",
+        "inputs": []
+    },
+    {
+        "type": "error",
+        "name": "NotInitiated",
+        "inputs": []
+    },
+    {
+        "type": "error",
+        "name": "NotPauseAuthority",
+        "inputs": []
+    },
+    {
+        "type": "error",
+        "name": "NotPaused",
+        "inputs": []
+    },
+    {
+        "type": "error",
+        "name": "NotResumeQuorum",
+        "inputs": []
+    },
+    {
+        "type": "error",
+        "name": "PauseBudgetExhausted",
+        "inputs": []
+    },
+    {
+        "type": "error",
+        "name": "Spent",
+        "inputs": []
+    },
+    {
+        "type": "error",
+        "name": "UnknownIntent",
+        "inputs": []
+    },
+    {
+        "type": "error",
+        "name": "WrongConfig",
+        "inputs": []
+    },
+    {
+        "type": "error",
+        "name": "WrongNonce",
+        "inputs": [
+            {
+                "name": "expected",
+                "type": "uint256",
+                "internalType": "uint256"
+            },
+            {
+                "name": "supplied",
+                "type": "uint256",
+                "internalType": "uint256"
+            }
+        ]
     }
 ] as const;

@@ -1,0 +1,9 @@
+{
+  "chainId": 11155111,
+  "deployedAtBlock": 12245577,
+  "guardianFactory": "0xC5d7C0409c078BA6A6c68db3AF890D868CD11a19",
+  "implementation": "0x9cBdc39DBB9Bc79FDa1d459187c39a848B74afA9",
+  "initCodeHash": "0x8332196b0c946bde369937bbc795a7ec83a57773e26215c5582f93e89bcaf669",
+  "salt": "0x5986df83ebabeb4521b9aa16ec348d96777dcb1c3090eb4b1e73c5bece237901",
+  "version": "1.0.0"
+}
