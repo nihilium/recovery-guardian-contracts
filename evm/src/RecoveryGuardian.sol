@@ -110,6 +110,8 @@ contract RecoveryGuardian {
     error NotResumeQuorum();
     error DuplicateResumeSigner(address signer);
     error CallReverted(uint256 index, bytes returnData);
+    /// @notice A check on the outcome failed: the calls returned, but the recovery did not happen.
+    error CheckFailed(uint256 index, bytes returnData);
 
     constructor() {
         _self = address(this);
@@ -217,7 +219,10 @@ contract RecoveryGuardian {
      * already
      *      sees them. Any reverting call reverts the whole recovery, leaving the attempt EXECUTABLE
      * —
-     *      and supersedable — rather than half-applied.
+     *      and supersedable — rather than half-applied. So does any failed `check`: a call that
+     *      returned normally proves nothing about a target that swallows failures, and a guardian
+     *      that counted it would be spent by a recovery that never happened. Anyone can submit
+     *      this, with any gas limit, so without checks that is an attack and not only an accident.
      */
     function execute(
         GuardianHashing.GuardianConfig calldata config,
@@ -238,6 +243,12 @@ contract RecoveryGuardian {
         for (uint256 i = 0; i < intent.calls.length; i++) {
             (bool ok, bytes memory ret) = intent.calls[i].target.call(intent.calls[i].data);
             if (!ok) revert CallReverted(i, ret);
+        }
+        // Spent only if the recovery verifiably happened: a call that returned normally may still
+        // have failed inside its target, by design or because a submitter starved it of gas.
+        for (uint256 i = 0; i < intent.checks.length; i++) {
+            (bool ok, bytes memory ret) = intent.checks[i].target.staticcall(intent.checks[i].data);
+            if (!ok || keccak256(ret) != intent.checks[i].resultHash) revert CheckFailed(i, ret);
         }
     }
 

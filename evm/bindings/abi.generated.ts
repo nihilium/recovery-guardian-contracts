@@ -2019,6 +2019,28 @@ export const guardianFactoryAbi = [
                         ]
                     },
                     {
+                        "name": "checks",
+                        "type": "tuple[]",
+                        "internalType": "struct GuardianHashing.Check[]",
+                        "components": [
+                            {
+                                "name": "target",
+                                "type": "address",
+                                "internalType": "address"
+                            },
+                            {
+                                "name": "data",
+                                "type": "bytes",
+                                "internalType": "bytes"
+                            },
+                            {
+                                "name": "resultHash",
+                                "type": "bytes32",
+                                "internalType": "bytes32"
+                            }
+                        ]
+                    },
+                    {
                         "name": "approvals",
                         "type": "bytes32[]",
                         "internalType": "bytes32[]"
@@ -2270,6 +2292,28 @@ export const guardianFactoryAbi = [
                                 "name": "data",
                                 "type": "bytes",
                                 "internalType": "bytes"
+                            }
+                        ]
+                    },
+                    {
+                        "name": "checks",
+                        "type": "tuple[]",
+                        "internalType": "struct GuardianHashing.Check[]",
+                        "components": [
+                            {
+                                "name": "target",
+                                "type": "address",
+                                "internalType": "address"
+                            },
+                            {
+                                "name": "data",
+                                "type": "bytes",
+                                "internalType": "bytes"
+                            },
+                            {
+                                "name": "resultHash",
+                                "type": "bytes32",
+                                "internalType": "bytes32"
                             }
                         ]
                     },
@@ -2745,6 +2789,28 @@ export const recoveryGuardianAbi = [
                         ]
                     },
                     {
+                        "name": "checks",
+                        "type": "tuple[]",
+                        "internalType": "struct GuardianHashing.Check[]",
+                        "components": [
+                            {
+                                "name": "target",
+                                "type": "address",
+                                "internalType": "address"
+                            },
+                            {
+                                "name": "data",
+                                "type": "bytes",
+                                "internalType": "bytes"
+                            },
+                            {
+                                "name": "resultHash",
+                                "type": "bytes32",
+                                "internalType": "bytes32"
+                            }
+                        ]
+                    },
+                    {
                         "name": "approvals",
                         "type": "bytes32[]",
                         "internalType": "bytes32[]"
@@ -2801,6 +2867,28 @@ export const recoveryGuardianAbi = [
                                 "name": "data",
                                 "type": "bytes",
                                 "internalType": "bytes"
+                            }
+                        ]
+                    },
+                    {
+                        "name": "checks",
+                        "type": "tuple[]",
+                        "internalType": "struct GuardianHashing.Check[]",
+                        "components": [
+                            {
+                                "name": "target",
+                                "type": "address",
+                                "internalType": "address"
+                            },
+                            {
+                                "name": "data",
+                                "type": "bytes",
+                                "internalType": "bytes"
+                            },
+                            {
+                                "name": "resultHash",
+                                "type": "bytes32",
+                                "internalType": "bytes32"
                             }
                         ]
                     },
@@ -2906,6 +2994,28 @@ export const recoveryGuardianAbi = [
                                 "name": "data",
                                 "type": "bytes",
                                 "internalType": "bytes"
+                            }
+                        ]
+                    },
+                    {
+                        "name": "checks",
+                        "type": "tuple[]",
+                        "internalType": "struct GuardianHashing.Check[]",
+                        "components": [
+                            {
+                                "name": "target",
+                                "type": "address",
+                                "internalType": "address"
+                            },
+                            {
+                                "name": "data",
+                                "type": "bytes",
+                                "internalType": "bytes"
+                            },
+                            {
+                                "name": "resultHash",
+                                "type": "bytes32",
+                                "internalType": "bytes32"
                             }
                         ]
                     },
@@ -3252,6 +3362,28 @@ export const recoveryGuardianAbi = [
                         ]
                     },
                     {
+                        "name": "checks",
+                        "type": "tuple[]",
+                        "internalType": "struct GuardianHashing.Check[]",
+                        "components": [
+                            {
+                                "name": "target",
+                                "type": "address",
+                                "internalType": "address"
+                            },
+                            {
+                                "name": "data",
+                                "type": "bytes",
+                                "internalType": "bytes"
+                            },
+                            {
+                                "name": "resultHash",
+                                "type": "bytes32",
+                                "internalType": "bytes32"
+                            }
+                        ]
+                    },
+                    {
                         "name": "approvals",
                         "type": "bytes32[]",
                         "internalType": "bytes32[]"
@@ -3310,6 +3442,22 @@ export const recoveryGuardianAbi = [
     {
         "type": "error",
         "name": "CallReverted",
+        "inputs": [
+            {
+                "name": "index",
+                "type": "uint256",
+                "internalType": "uint256"
+            },
+            {
+                "name": "returnData",
+                "type": "bytes",
+                "internalType": "bytes"
+            }
+        ]
+    },
+    {
+        "type": "error",
+        "name": "CheckFailed",
         "inputs": [
             {
                 "name": "index",

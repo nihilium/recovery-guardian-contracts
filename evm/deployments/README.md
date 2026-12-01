@@ -36,7 +36,13 @@ source tree at the pinned solc version and confirm the address is what CREATE2 m
 |---|---|---|---|
 | Ethereum Sepolia | 11155111 | `0x1A6dEB8FF423858ed6D75df501D1494C909Ff2dE` | block 12245575, Etherscan, verified |
 
-### GuardianFactory v1.0.0 — current
+### GuardianFactory v2.0.0 — current
+
+| Chain | Chain id | Factory | Implementation | |
+|---|---|---|---|---|
+| Ethereum Sepolia | 11155111 | `0xd4Ce5759D399149ecE820Dd324A04b7F66A30cC7` | `0xA69A7EB41aef9898cB91254266da4c8CF42CB21E` | block 12250211, both Etherscan-verified |
+
+### GuardianFactory v1.0.0 — superseded (GUARDIAN-1)
 
 | Chain | Chain id | Factory | Implementation | |
 |---|---|---|---|---|

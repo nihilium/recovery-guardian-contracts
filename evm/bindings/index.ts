@@ -353,17 +353,24 @@ export interface GuardianFactoryDeployment {
     readonly factory: string;
     readonly implementation: string;
     readonly version: string;
+    /** The factory's deployment block: no `GuardianDeployed` event can be older. */
+    readonly deployedAtBlock: number;
 }
 
 export const guardianFactoryDeployments: Record<number, GuardianFactoryDeployment> = {
     // Anvil / local: deployed per run. Run `npm run deploy:guardian:anvil`.
     //
-    // v1.0.0 — salt keccak256("nihilium-recovery-guardian-factory-v1"), initcode 0x8332196b…
-    // Sepolia, deployed 2026-11-30, block 12245577, both contracts Etherscan-verified.
+    // v2.0.0 — salt keccak256("nihilium-recovery-guardian-factory-v2"), initcode 0xa1bf4f1b…
+    // Sepolia, deployed 2026-12-01, block 12250211, both contracts Etherscan-verified.
+    //
+    // v1.0.0 — salt …-v1, factory 0xC5d7C0409c078BA6A6c68db3AF890D868CD11a19, implementation
+    // 0x9cBdc39DBB9Bc79FDa1d459187c39a848B74afA9, Sepolia block 12245577. Superseded 2026-12-01
+    // (GUARDIAN-1). Its guardians are derived from it and stay deployable only through it.
     11155111: {
-        factory: "0xC5d7C0409c078BA6A6c68db3AF890D868CD11a19",
-        implementation: "0x9cBdc39DBB9Bc79FDa1d459187c39a848B74afA9",
-        version: "1.0.0",
+        factory: "0xd4Ce5759D399149ecE820Dd324A04b7F66A30cC7",
+        implementation: "0xA69A7EB41aef9898cB91254266da4c8CF42CB21E",
+        version: "2.0.0",
+        deployedAtBlock: 12250211,
     },
 };
 
@@ -372,7 +379,19 @@ export const GUARDIAN_MAX_RESUME_MEMBERS = 16;
 
 /** Known issues per `RecoveryGuardian` version; see `recoveryModuleKnownIssues`. */
 export const recoveryGuardianKnownIssues: Record<string, readonly KnownIssue[]> = {
-    "1.0.0": [],
+    "1.0.0": [
+        {
+            id: "GUARDIAN-1",
+            severity: "high",
+            summary:
+                "execute() counts a call that returned normally as done. A wallet that swallows a " +
+                "failed inner call (a Safe's execTransactionFromModule returns false) lets anyone " +
+                "execute with a gas limit that starves it: the guardian is spent and the account is " +
+                "unchanged, for good if the old key is lost. Fixed in 2.0.0 by intent checks on the " +
+                "outcome.",
+        },
+    ],
+    "2.0.0": [],
 };
 
 export function guardianFactoryDeployment(chainId: number): GuardianFactoryDeployment {

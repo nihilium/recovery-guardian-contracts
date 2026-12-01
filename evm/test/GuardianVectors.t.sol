@@ -78,8 +78,16 @@ contract GuardianVectorsTest is Test {
             target: address(0xCAfe00000000000000000000000000000000CAfe),
             data: hex"a6f9dae1000000000000000000000000b0b0000000000000000000000000000000000b0b"
         });
+        GuardianHashing.Check[] memory oneCheck = new GuardianHashing.Check[](1);
+        oneCheck[0] = GuardianHashing.Check({
+            target: address(0x5555555555555555555555555555555555555555),
+            data: abi.encodeWithSignature(
+                "isOwner(address)", address(0x6666666666666666666666666666666666666666)
+            ),
+            resultHash: keccak256(abi.encode(true))
+        });
         intents[0] = GuardianHashing.Intent({
-            nonce: 0, calls: one, approvals: new bytes32[](0), expiry: 1_800_000_000
+            nonce: 0, calls: one, checks: oneCheck, approvals: new bytes32[](0), expiry: 1_800_000_000
         });
 
         // 1: unbound, salted, 1-of-1, two calls and two approvals.
@@ -106,8 +114,19 @@ contract GuardianVectorsTest is Test {
         bytes32[] memory approvals = new bytes32[](2);
         approvals[0] = keccak256("approval one");
         approvals[1] = keccak256("approval two");
+        GuardianHashing.Check[] memory twoChecks = new GuardianHashing.Check[](2);
+        twoChecks[0] = GuardianHashing.Check({
+            target: address(0xbBbBBBBbbBBBbbbBbbBbbbbBBbBbbbbBbBbbBBbB),
+            data: hex"",
+            resultHash: keccak256("")
+        });
+        twoChecks[1] = GuardianHashing.Check({
+            target: address(0xCcCCccccCCCCcCCCCCCcCcCccCcCCCcCcccccccC),
+            data: hex"8da5cb5b",
+            resultHash: keccak256(abi.encode(address(0x7777777777777777777777777777777777777777)))
+        });
         intents[1] = GuardianHashing.Intent({
-            nonce: 7, calls: two, approvals: approvals, expiry: type(uint48).max
+            nonce: 7, calls: two, checks: twoChecks, approvals: approvals, expiry: type(uint48).max
         });
 
         // 2: the extremes — sixteen members, threshold 9, maximal clock, approvals only.
@@ -131,6 +150,7 @@ contract GuardianVectorsTest is Test {
         intents[2] = GuardianHashing.Intent({
             nonce: type(uint256).max,
             calls: new GuardianHashing.Call[](0),
+            checks: new GuardianHashing.Check[](0),
             approvals: onlyApproval,
             expiry: 1
         });
@@ -259,6 +279,21 @@ contract GuardianVectorsTest is Test {
             );
         }
         calls = string.concat(calls, "]");
+        string memory checks = "[";
+        for (uint256 i = 0; i < intent.checks.length; i++) {
+            checks = string.concat(
+                checks,
+                i == 0 ? "" : ", ",
+                '{ "target": "',
+                vm.toString(intent.checks[i].target),
+                '", "data": "',
+                vm.toString(intent.checks[i].data),
+                '", "resultHash": "',
+                vm.toString(intent.checks[i].resultHash),
+                '" }'
+            );
+        }
+        checks = string.concat(checks, "]");
         string memory approvals = "[";
         for (uint256 i = 0; i < intent.approvals.length; i++) {
             approvals = string.concat(
@@ -273,6 +308,9 @@ contract GuardianVectorsTest is Test {
             '", ',
             '"calls": ',
             calls,
+            ", ",
+            '"checks": ',
+            checks,
             ", ",
             '"approvals": ',
             approvals,

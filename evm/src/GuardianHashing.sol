@@ -55,6 +55,21 @@ library GuardianHashing {
         bytes data;
     }
 
+    /// @notice What must hold once the calls have run, or the recovery reverts and the guardian is
+    ///         not spent. A `staticcall` whose return data must hash to `resultHash` — for a Safe,
+    ///         `isOwner(newOwner)` with `resultHash = keccak256(abi.encode(true))`.
+    /// @dev Calls alone cannot say whether a recovery happened: a target may swallow a failure and
+    ///      return normally (Safe's `execTransactionFromModule` returns `false` rather than
+    ///      reverting), and since `execute` is permissionless, anyone can starve such an inner call
+    ///      of gas on purpose (EIP-150's 63/64) and still let the outer call finish. A check on
+    ///      the outcome closes both, for every wallet, and is what makes `eth_estimateGas` find a
+    ///      limit at which the recovery actually happens.
+    struct Check {
+        address target;
+        bytes data;
+        bytes32 resultHash;
+    }
+
     /// @notice What the recovery key signs at recovery time, once the new owner is known.
     struct Intent {
         /// @dev The guardian's `nonce()`. Consumed by `initiate`, so a signed intent opens at most
@@ -62,6 +77,8 @@ library GuardianHashing {
         uint256 nonce;
         /// @dev Made in order by `execute`; any revert reverts the whole recovery.
         Call[] calls;
+        /// @dev Run after the calls; any failure reverts the whole recovery. See `Check`.
+        Check[] checks;
         /// @dev Hashes the guardian approves through ERC-1271 once the recovery executes.
         bytes32[] approvals;
         /// @dev Initiation deadline. A matured attempt does not expire.
@@ -69,15 +86,17 @@ library GuardianHashing {
     }
 
     string internal constant NAME = "NihiliumRecoveryGuardian";
-    string internal constant VERSION = "1.0.0";
+    string internal constant VERSION = "2.0.0";
 
     bytes32 internal constant CONFIG_TYPEHASH = keccak256(
         "GuardianConfig(address account,address recoveryOwner,address pauseAuthority,address abortAuthority,address[] resumeMembers,uint8 resumeThreshold,uint64 timelockSeconds,uint64 pauseCeilingSeconds,bytes32 salt)"
     );
     bytes32 internal constant CALL_TYPEHASH = keccak256("Call(address target,bytes data)");
+    bytes32 internal constant CHECK_TYPEHASH =
+        keccak256("Check(address target,bytes data,bytes32 resultHash)");
     bytes32 internal constant INTENT_TYPEHASH = keccak256(
-        "Intent(uint256 nonce,Call[] calls,bytes32[] approvals,uint48 expiry)"
-        "Call(address target,bytes data)"
+        "Intent(uint256 nonce,Call[] calls,Check[] checks,bytes32[] approvals,uint48 expiry)"
+        "Call(address target,bytes data)" "Check(address target,bytes data,bytes32 resultHash)"
     );
     bytes32 internal constant RESUME_TYPEHASH =
         keccak256("Resume(bytes32 intentHash,uint256 attemptSeq)");
@@ -141,11 +160,24 @@ library GuardianHashing {
                 abi.encode(CALL_TYPEHASH, intent.calls[i].target, keccak256(intent.calls[i].data))
             );
         }
+        uint256 m = intent.checks.length;
+        bytes32[] memory checkHashes = new bytes32[](m);
+        for (uint256 i = 0; i < m; i++) {
+            checkHashes[i] = keccak256(
+                abi.encode(
+                    CHECK_TYPEHASH,
+                    intent.checks[i].target,
+                    keccak256(intent.checks[i].data),
+                    intent.checks[i].resultHash
+                )
+            );
+        }
         return keccak256(
             abi.encode(
                 INTENT_TYPEHASH,
                 intent.nonce,
                 keccak256(abi.encodePacked(callHashes)),
+                keccak256(abi.encodePacked(checkHashes)),
                 keccak256(abi.encodePacked(intent.approvals)),
                 intent.expiry
             )

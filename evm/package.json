@@ -1,6 +1,6 @@
 {
   "name": "@nihilium/recovery-onchain-evm",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "ERC-7579 recovery module, EIP-7702 recovery account, counterfactual recovery guardian and graduated-veto state machine, with the generated ABI surface the SDK consumes.",
   "license": "MIT",
   "type": "module",

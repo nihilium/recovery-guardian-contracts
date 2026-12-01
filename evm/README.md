@@ -17,6 +17,19 @@ npm run test:accounts  # the recovery lifecycle on real Default/Safe/Kernel/Nexu
 npm run build          # forge build + ABI bindings + tsc
 ```
 
+## Security advisory — GuardianFactory 2.0.0
+
+GuardianFactory / RecoveryGuardian **1.0.0** (Sepolia, 2026-11-30) has **GUARDIAN-1**, fixed in
+**2.0.0** (Sepolia, 2026-12-01):
+
+| Issue | Affects | Fixed by |
+|---|---|---|
+| **GUARDIAN-1** (high) `execute` counts a call that returned normally as done. A wallet that swallows a failed inner call (a Safe's `execTransactionFromModule` returns `false`) lets anyone, since `execute` is permissionless, submit with a gas limit that starves that call: the guardian is spent and the account is unchanged, for good if the old key is lost. `eth_estimateGas` finds that same limit by accident. | guardian v1 | `Intent.checks`: static calls on the outcome (`isOwner(newOwner)`), signed with the intent; any failure reverts `CheckFailed` and leaves the attempt `EXECUTABLE` |
+
+`test_checks_withoutThem_aStarvedSubmitBurnsTheGuardian` reproduces the attack against a Safe-style
+mock across a sweep of gas limits; `test_checks_aSwallowedFailureCannotSpendTheGuardian_atAnyGasLimit`
+shows no limit burns a guardian whose intent checks the outcome.
+
 ## Security advisory — upgrade to RecoveryModule 5.0.0 / Eip7702RecoveryAccount 3.0.0
 
 The deployed RecoveryModule 4.0.0 and Eip7702RecoveryAccount 2.0.0 have issues of their own,
@@ -51,15 +64,15 @@ delegates to) the fixed version.
 
 ## Deployments
 
-**Ethereum Sepolia runs the current versions**, deployed 2026-11-30 and Etherscan-verified; see
+**Ethereum Sepolia runs the current versions**, deployed 2026-11-30 (guardian 2026-12-01) and Etherscan-verified; see
 [`deployments/README.md`](deployments/README.md).
 
 | Contract | Sepolia (11155111) |
 |---|---|
 | RecoveryModule 5.0.0 | `0xb9cad1EE970794F6aB70D0eD508166B54eaE1681` |
 | Eip7702RecoveryAccount 3.0.0 | `0x1A6dEB8FF423858ed6D75df501D1494C909Ff2dE` |
-| GuardianFactory 1.0.0 | `0xC5d7C0409c078BA6A6c68db3AF890D868CD11a19` |
-| RecoveryGuardian 1.0.0 (implementation) | `0x9cBdc39DBB9Bc79FDa1d459187c39a848B74afA9` |
+| GuardianFactory 2.0.0 | `0xd4Ce5759D399149ecE820Dd324A04b7F66A30cC7` |
+| RecoveryGuardian 2.0.0 (implementation) | `0xA69A7EB41aef9898cB91254266da4c8CF42CB21E` |
 
 **Arbitrum Sepolia still runs RecoveryModule 4.0.0 and Eip7702RecoveryAccount 2.0.0**
 (`0xCB129Ff4…1Ab0`, `0xE64f4F85…eD6f`), with the issues above — SDK-1 breaks resume through the SDK.
@@ -119,10 +132,14 @@ pause and abort holders can act without ever having seen the seal.
 
 - **Only the hash is stored**, in the clone's code. Every entry point takes the full
   `GuardianConfig` in calldata and reverts `WrongConfig` unless it hashes to the commitment.
-- **The recovery key signs at recovery time**, not at setup: an `Intent` of calls to make and hashes
-  to approve through ERC-1271. After the timelock and the veto, `execute` approves those hashes and
-  makes those calls. Which of them the wallet honours is the wallet's choice of what a guardian may
-  do.
+- **The recovery key signs at recovery time**, not at setup: an `Intent` of calls to make, checks
+  on their outcome, and hashes to approve through ERC-1271. After the timelock and the veto,
+  `execute` approves those hashes, makes those calls, then runs the checks. Which of them the wallet
+  honours is the wallet's choice of what a guardian may do.
+- **Spent only if the recovery happened.** Each check is a `staticcall` whose return data must hash
+  to its `resultHash`, or the whole recovery reverts (`CheckFailed`) and the attempt stays
+  `EXECUTABLE`. A wallet that swallows a failed call (a Safe module call) can't be made to spend
+  its guardian by a submitter who starves that call of gas (GUARDIAN-1).
 - **Single-use.** `EXECUTED` is final. Re-protecting an account yields a new address, which the
   wallet swaps in — the old one stays a guardian until the wallet removes it.
 - **`initiate` consumes the nonce**, so a signed intent opens at most one attempt (OCT-L-01), and a

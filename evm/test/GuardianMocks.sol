@@ -52,6 +52,50 @@ contract SignatureGuardedWallet {
     }
 }
 
+/**
+ * @notice A wallet that runs its guardian's calls the way a Safe runs a module's: through
+ *         `execTransactionFromModule`, which **returns `false` instead of reverting** when the
+ *         inner call fails, and forwards all but 1/64 of the remaining gas to it. `swapOwner` is
+ *         deliberately expensive, as a Safe's is, so there is a gas limit at which the inner call
+ *         runs out while the outer one finishes.
+ */
+contract ModuleStyleWallet {
+    address public owner;
+    address public immutable module;
+    uint256[8] private _ledger;
+
+    event ExecutionFromModuleFailure(address indexed module);
+
+    error NotModule();
+    error NotSelf();
+
+    constructor(address owner_, address module_) {
+        owner = owner_;
+        module = module_;
+    }
+
+    function execTransactionFromModule(address to, uint256 value, bytes calldata data, uint8)
+        external
+        returns (bool success)
+    {
+        if (msg.sender != module) revert NotModule();
+        (success,) = to.call{value: value}(data);
+        if (!success) emit ExecutionFromModuleFailure(msg.sender);
+    }
+
+    function swapOwner(address newOwner) external {
+        if (msg.sender != address(this)) revert NotSelf();
+        for (uint256 i = 0; i < _ledger.length; i++) {
+            _ledger[i] = uint256(uint160(newOwner)) + i + 1;
+        }
+        owner = newOwner;
+    }
+
+    function isOwner(address who) external view returns (bool) {
+        return who == owner;
+    }
+}
+
 /// @notice Always reverts; stands in for a recovery action that cannot succeed.
 contract RevertingTarget {
     error Nope();

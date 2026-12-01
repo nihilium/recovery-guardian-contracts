@@ -11,6 +11,7 @@ import { RecoveryGuardian } from "../src/RecoveryGuardian.sol";
 import {
     CallGuardedWallet,
     Erc1271Member,
+    ModuleStyleWallet,
     RevertingTarget,
     SignatureGuardedWallet
 } from "./GuardianMocks.sol";
@@ -110,9 +111,16 @@ contract RecoveryGuardianTest is Test {
         calls[0] = GuardianHashing.Call({
             target: wallet, data: abi.encodeCall(CallGuardedWallet.rotateOwner, (newOwner))
         });
+        GuardianHashing.Check[] memory checks = new GuardianHashing.Check[](1);
+        checks[0] = GuardianHashing.Check({
+            target: wallet,
+            data: abi.encodeWithSignature("owner()"),
+            resultHash: keccak256(abi.encode(newOwner))
+        });
         intent = GuardianHashing.Intent({
             nonce: nonce,
             calls: calls,
+            checks: checks,
             approvals: new bytes32[](0),
             expiry: uint48(block.timestamp + 1 days)
         });
@@ -364,6 +372,7 @@ contract RecoveryGuardianTest is Test {
         GuardianHashing.Intent memory intent = GuardianHashing.Intent({
             nonce: 0,
             calls: new GuardianHashing.Call[](0),
+            checks: new GuardianHashing.Check[](0),
             approvals: approvals,
             expiry: uint48(block.timestamp + 1 days)
         });
@@ -393,12 +402,151 @@ contract RecoveryGuardianTest is Test {
             data: abi.encodeCall(SignatureGuardedWallet.rotateOwner, (newOwner))
         });
         GuardianHashing.Intent memory intent = GuardianHashing.Intent({
-            nonce: 0, calls: calls, approvals: approvals, expiry: uint48(block.timestamp + 1 days)
+            nonce: 0, calls: calls, checks: new GuardianHashing.Check[](0), approvals: approvals, expiry: uint48(block.timestamp + 1 days)
         });
         RecoveryGuardian g = _open(config, intent);
         vm.warp(block.timestamp + TIMELOCK);
         g.execute(config, intent);
         assertEq(wallet.owner(), newOwner);
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Spent only if the recovery happened
+    // ---------------------------------------------------------------------------------------
+
+    /// @dev A Safe-style wallet: its guardian is a module, and the rotation goes through
+    ///      `execTransactionFromModule`, which swallows a failed inner call.
+    function _moduleWallet()
+        internal
+        returns (ModuleStyleWallet wallet, GuardianHashing.GuardianConfig memory config, address g)
+    {
+        address predictedWallet = vm.computeCreateAddress(address(this), vm.getNonce(address(this)));
+        config = _config(predictedWallet);
+        g = factory.predict(config);
+        wallet = new ModuleStyleWallet(oldOwner, g);
+        assertEq(address(wallet), predictedWallet, "wallet prediction");
+    }
+
+    function _moduleIntent(address wallet, bool withCheck)
+        internal
+        view
+        returns (GuardianHashing.Intent memory)
+    {
+        GuardianHashing.Call[] memory calls = new GuardianHashing.Call[](1);
+        calls[0] = GuardianHashing.Call({
+            target: wallet,
+            data: abi.encodeCall(
+                ModuleStyleWallet.execTransactionFromModule,
+                (wallet, 0, abi.encodeCall(ModuleStyleWallet.swapOwner, (newOwner)), 0)
+            )
+        });
+        GuardianHashing.Check[] memory checks = new GuardianHashing.Check[](withCheck ? 1 : 0);
+        if (withCheck) {
+            checks[0] = GuardianHashing.Check({
+                target: wallet,
+                data: abi.encodeCall(ModuleStyleWallet.isOwner, (newOwner)),
+                resultHash: keccak256(abi.encode(true))
+            });
+        }
+        return GuardianHashing.Intent({
+            nonce: 0,
+            calls: calls,
+            checks: checks,
+            approvals: new bytes32[](0),
+            expiry: uint48(block.timestamp + 1 days)
+        });
+    }
+
+    /// @dev Every gas limit from too little to plenty, each from the same matured state. Returns
+    ///      how many limits left the guardian spent with the old owner still in place.
+    function _burnsAcrossGasLimits(
+        ModuleStyleWallet wallet,
+        GuardianHashing.GuardianConfig memory config,
+        RecoveryGuardian g,
+        GuardianHashing.Intent memory intent
+    ) internal returns (uint256 burned, uint256 executed) {
+        bytes memory payload = abi.encodeCall(RecoveryGuardian.execute, (config, intent));
+        for (uint256 gasLimit = 40_000; gasLimit <= 400_000; gasLimit += 1_000) {
+            uint256 snapshot = vm.snapshotState();
+            // A hostile submitter's choice of gas, as a top-level call would have it.
+            (bool ok,) = address(g).call{ gas: gasLimit }(payload);
+            if (ok && g.spent() && wallet.owner() == oldOwner) burned++;
+            if (ok && wallet.owner() == newOwner) executed++;
+            if (!ok) assertFalse(g.spent(), "a reverted execute spends nothing");
+            vm.revertToState(snapshot);
+        }
+    }
+
+    function test_checks_aSwallowedFailureCannotSpendTheGuardian_atAnyGasLimit() public {
+        (ModuleStyleWallet wallet, GuardianHashing.GuardianConfig memory config,) = _moduleWallet();
+        GuardianHashing.Intent memory intent = _moduleIntent(address(wallet), true);
+        RecoveryGuardian g = _open(config, intent);
+        vm.warp(block.timestamp + TIMELOCK);
+
+        (uint256 burned, uint256 executed) = _burnsAcrossGasLimits(wallet, config, g, intent);
+        assertEq(burned, 0, "no gas limit spends the guardian without rotating the owner");
+        assertGt(executed, 0, "and enough gas does rotate it");
+    }
+
+    /// @dev The control: the same wallet and the same sweep, with no check. This is the attack the
+    ///      checks exist for, so the test proves it is real rather than assuming it.
+    function test_checks_withoutThem_aStarvedSubmitBurnsTheGuardian() public {
+        (ModuleStyleWallet wallet, GuardianHashing.GuardianConfig memory config,) = _moduleWallet();
+        GuardianHashing.Intent memory intent = _moduleIntent(address(wallet), false);
+        RecoveryGuardian g = _open(config, intent);
+        vm.warp(block.timestamp + TIMELOCK);
+
+        (uint256 burned,) = _burnsAcrossGasLimits(wallet, config, g, intent);
+        assertGt(burned, 0, "some gas limit leaves the guardian spent and the owner unchanged");
+    }
+
+    function test_checks_aFailedCheckRevertsAndTheSameIntentStillExecutesLater() public {
+        (ModuleStyleWallet wallet, GuardianHashing.GuardianConfig memory config,) = _moduleWallet();
+        GuardianHashing.Intent memory intent = _moduleIntent(address(wallet), true);
+        // The intent rotates to `newOwner`; make the inner swap fail by pre-empting the module.
+        RecoveryGuardian g = _open(config, intent);
+        vm.warp(block.timestamp + TIMELOCK);
+
+        // Starved: the module call returns false, the check sees the old owner.
+        bytes memory payload = abi.encodeCall(RecoveryGuardian.execute, (config, intent));
+        bool sawCheckFailure;
+        for (uint256 gasLimit = 40_000; gasLimit <= 400_000 && !sawCheckFailure; gasLimit += 1_000) {
+            (bool ok, bytes memory ret) = address(g).call{ gas: gasLimit }(payload);
+            if (!ok && ret.length >= 4 && bytes4(ret) == RecoveryGuardian.CheckFailed.selector) {
+                sawCheckFailure = true;
+            }
+        }
+        assertTrue(sawCheckFailure, "a starved submit fails on the check");
+        assertFalse(g.spent());
+        assertEq(uint8(g.stateOf()), uint8(GradualVeto.State.EXECUTABLE));
+
+        g.execute(config, intent);
+        assertTrue(g.spent());
+        assertEq(wallet.owner(), newOwner);
+    }
+
+    function test_checks_aWrongResultReverts() public {
+        (CallGuardedWallet wallet, GuardianHashing.GuardianConfig memory config,) = _callWallet();
+        GuardianHashing.Intent memory intent = _rotateIntent(address(wallet), 0);
+        intent.checks[0].resultHash = keccak256(abi.encode(oldOwner));
+        RecoveryGuardian g = _open(config, intent);
+        vm.warp(block.timestamp + TIMELOCK);
+        vm.expectRevert(
+            abi.encodeWithSelector(RecoveryGuardian.CheckFailed.selector, 0, abi.encode(newOwner))
+        );
+        g.execute(config, intent);
+        assertFalse(g.spent());
+    }
+
+    function test_checks_areSigned() public {
+        (CallGuardedWallet wallet, GuardianHashing.GuardianConfig memory config,) = _callWallet();
+        GuardianHashing.Intent memory intent = _rotateIntent(address(wallet), 0);
+        RecoveryGuardian g = _open(config, intent);
+        vm.warp(block.timestamp + TIMELOCK);
+        GuardianHashing.Intent memory unchecked_ = _rotateIntent(address(wallet), 0);
+        delete unchecked_.checks;
+        vm.expectRevert(RecoveryGuardian.UnknownIntent.selector);
+        g.execute(config, unchecked_);
     }
 
     // ---------------------------------------------------------------------------------------
@@ -429,6 +577,7 @@ contract RecoveryGuardianTest is Test {
         GuardianHashing.Intent memory empty = GuardianHashing.Intent({
             nonce: 0,
             calls: new GuardianHashing.Call[](0),
+            checks: new GuardianHashing.Check[](0),
             approvals: new bytes32[](0),
             expiry: uint48(block.timestamp + 1 days)
         });
@@ -496,6 +645,7 @@ contract RecoveryGuardianTest is Test {
         GuardianHashing.Intent memory bad = GuardianHashing.Intent({
             nonce: 0,
             calls: calls,
+            checks: new GuardianHashing.Check[](0),
             approvals: new bytes32[](0),
             expiry: uint48(block.timestamp + 1 days)
         });
