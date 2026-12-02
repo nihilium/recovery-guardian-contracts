@@ -4,6 +4,7 @@ pragma solidity ^0.8.25;
 import { ERC7579ExecutorBase } from "modulekit/module-bases/ERC7579ExecutorBase.sol";
 import { IERC7579Account } from "modulekit/accounts/common/interfaces/IERC7579Account.sol";
 import { ECDSA } from "solady/utils/ECDSA.sol";
+import { SignatureCheckerLib } from "solady/utils/SignatureCheckerLib.sol";
 import { GradualVeto } from "./GradualVeto.sol";
 
 /**
@@ -113,6 +114,7 @@ contract RecoveryModule is ERC7579ExecutorBase {
     error DuplicateResumeSigner(address signer);
     error ZeroValidator();
     error ZeroRecoveryOwner();
+    error ValidatorAlreadyInstalled(address validator);
 
     // ---------------------------------------------------------------------------------------
     // Installation
@@ -145,12 +147,18 @@ contract RecoveryModule is ERC7579ExecutorBase {
      * @dev Uninstalling clears the config and any in-flight attempt. The epoch is deliberately NOT
      *      reset: it is replay-protection state, and zeroing it on uninstall would make every
      *      previously-signed intent valid again the moment the module was reinstalled.
+     *
+     *      Since 5.0.0 the nonce is **spent** here too (audit OCT-L-01). Uninstalling is the
+     *      owner's other way to kill an attempt, and the killed intent's signature is public
+     *      calldata: without the bump, a reinstall with the same recovery key would let anyone
+     *      resubmit it and restart the attempt with a fresh timelock.
      */
     function onUninstall(bytes calldata) external override {
         AccountConfig storage config = _configs[msg.sender];
         if (!config.installed) revert NotInstalled(msg.sender);
         config.installed = false;
         config.recoveryOwner = address(0);
+        config.nonce += 1;
         delete config.veto;
         delete _attempts[msg.sender];
     }
@@ -168,7 +176,7 @@ contract RecoveryModule is ERC7579ExecutorBase {
     }
 
     function version() external pure returns (string memory) {
-        return "4.0.0";
+        return "5.0.0";
     }
 
     // ---------------------------------------------------------------------------------------
@@ -189,6 +197,17 @@ contract RecoveryModule is ERC7579ExecutorBase {
         if (intent.expiry <= block.timestamp) revert IntentExpired();
         if (intent.epoch != config.epoch) revert WrongEpoch(config.epoch, intent.epoch);
         if (intent.nonce != config.nonce) revert WrongNonce(config.nonce, intent.nonce);
+        // A validator the account already has can never be installed by `executeRecovery`: the
+        // account or the validator refuses a second install, and the attempt would sit EXECUTABLE
+        // after its full timelock, blocking every other attempt (audit OCT-L-03). Refused here,
+        // before anyone waits for it. After the cheap checks, so a stale intent still reports why.
+        if (
+            IERC7579Account(intent.account).isModuleInstalled(
+                MODULE_TYPE_VALIDATOR, intent.newValidator, ""
+            )
+        ) {
+            revert ValidatorAlreadyInstalled(intent.newValidator);
+        }
 
         Attempt storage attempt = _attempts[intent.account];
         // One attempt at a time. Without this, a recovery key could open many concurrent attempts
@@ -224,6 +243,10 @@ contract RecoveryModule is ERC7579ExecutorBase {
 
     /**
      * @notice PAUSED -> INITIATED, by a threshold of the resume quorum only (§15).
+     * @dev Since 5.0.0 each endorsement is an **EIP-191 personal signature** over `resumeDigest`,
+     *      checked with `SignatureCheckerLib` so a member may be a contract answering ERC-1271 for
+     *      that hash. 4.0.0 recovered over the raw digest, which no ordinary wallet produces and
+     *      the SDK's `QuorumSigner` never did: every resume the SDK submitted to it reverted.
      * @param signers Quorum members endorsing the resume, each of which must have signed
      *        `resumeDigest(account)`. Plurality is the defence against premature release, so the
      *        threshold is checked against *distinct* members — a repeated signer is rejected
@@ -239,7 +262,7 @@ contract RecoveryModule is ERC7579ExecutorBase {
         if (signers.length != signatures.length) revert NotResumeQuorum();
         if (signers.length < config.veto.resumeThreshold) revert NotResumeQuorum();
 
-        bytes32 digest = resumeDigest(account, attempt.intentHash);
+        bytes32 digest = ECDSA.toEthSignedMessageHash(resumeDigest(account, attempt.intentHash));
         uint256 counted;
         for (uint256 i = 0; i < signers.length; i++) {
             address signer = signers[i];
@@ -247,7 +270,9 @@ contract RecoveryModule is ERC7579ExecutorBase {
             for (uint256 j = 0; j < i; j++) {
                 if (signers[j] == signer) revert DuplicateResumeSigner(signer);
             }
-            if (ECDSA.recoverCalldata(digest, signatures[i]) != signer) revert BadSignature();
+            if (!SignatureCheckerLib.isValidSignatureNowCalldata(signer, digest, signatures[i])) {
+                revert BadSignature();
+            }
             counted++;
         }
         if (counted < config.veto.resumeThreshold) revert NotResumeQuorum();
@@ -379,7 +404,7 @@ contract RecoveryModule is ERC7579ExecutorBase {
             abi.encode(
                 DOMAIN_TYPEHASH,
                 keccak256("NihiliumRecoveryModule"),
-                keccak256("4.0.0"),
+                keccak256("5.0.0"),
                 block.chainid,
                 address(this)
             )

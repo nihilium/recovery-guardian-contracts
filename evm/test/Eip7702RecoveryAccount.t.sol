@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.25;
 
+import { ECDSA } from "solady/utils/ECDSA.sol";
 import { Test } from "forge-std/Test.sol";
 import { GradualVeto } from "../src/GradualVeto.sol";
 import { Eip7702RecoveryAccount } from "../src/Eip7702RecoveryAccount.sol";
@@ -129,7 +130,7 @@ contract Eip7702RecoveryAccountTest is Test {
         returns (address[] memory signers, bytes[] memory signatures)
     {
         (bytes32 intentHash,,) = _acc().attemptOf();
-        bytes32 digest = _acc().resumeDigest(intentHash);
+        bytes32 digest = ECDSA.toEthSignedMessageHash(_acc().resumeDigest(intentHash));
         signers = new address[](2);
         signers[0] = g1;
         signers[1] = g2;
@@ -384,7 +385,7 @@ contract Eip7702RecoveryAccountTest is Test {
         address[] memory signers = new address[](1);
         signers[0] = g1;
         bytes[] memory signatures = new bytes[](1);
-        signatures[0] = _sign(g1Key, _acc().resumeDigest(intentHash));
+        signatures[0] = _sign(g1Key, ECDSA.toEthSignedMessageHash(_acc().resumeDigest(intentHash)));
 
         vm.expectRevert(Eip7702RecoveryAccount.NotResumeQuorum.selector);
         _acc().resume(signers, signatures);
@@ -398,7 +399,7 @@ contract Eip7702RecoveryAccountTest is Test {
         _acc().pause();
 
         (bytes32 intentHash,,) = _acc().attemptOf();
-        bytes32 digest = _acc().resumeDigest(intentHash);
+        bytes32 digest = ECDSA.toEthSignedMessageHash(_acc().resumeDigest(intentHash));
         address[] memory signers = new address[](2);
         signers[0] = g1;
         signers[1] = g1;
@@ -419,7 +420,7 @@ contract Eip7702RecoveryAccountTest is Test {
 
         (address stranger, uint256 strangerKey) = makeAddrAndKey("stranger");
         (bytes32 intentHash,,) = _acc().attemptOf();
-        bytes32 digest = _acc().resumeDigest(intentHash);
+        bytes32 digest = ECDSA.toEthSignedMessageHash(_acc().resumeDigest(intentHash));
         address[] memory signers = new address[](2);
         signers[0] = g1;
         signers[1] = stranger;
@@ -757,7 +758,7 @@ contract Eip7702RecoveryAccountTest is Test {
                     "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"
                 ),
                 keccak256("Nihilium7702RecoveryAccount"),
-                keccak256("2.0.0"),
+                keccak256("3.0.0"),
                 block.chainid,
                 eoa
             )

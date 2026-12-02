@@ -33,7 +33,10 @@ import { RecoveryModule } from "../src/RecoveryModule.sol";
 contract DeployRecoveryModule is Script {
     /// @dev Human-readable so the salt is auditable; hashed to bytes32 below.
     /**
-     * @dev Bumped to v4 alongside `version() = 4.0.0`, the release fixing the 2026-09-28 audit:
+     * @dev Bumped to v5 alongside `version() = 5.0.0`: resume endorsements are EIP-191 personal
+     *      signatures (4.0.0's raw-digest check rejected every signature the SDK produced), an
+     *      uninstall spends the nonce (OCT-L-01), and initiation refuses a validator the account
+     *      already has (OCT-L-03). v4 was the release fixing the 2026-09-28 audit:
      *      resume endorsements lift one pause only, abort spends the intent's nonce, and the pause
      *      ceiling is a per-attempt budget. v3 bound resumes to the attempt; v2 moved the veto clock
      *      from block heights to wall-clock seconds.
@@ -42,8 +45,8 @@ contract DeployRecoveryModule is Script {
      *      the deployments — but a version-tagged salt reading an older version would make the
      *      address derivation lie about what it is.
      */
-    string internal constant DEFAULT_SALT = "nihilium-recovery-module-v4";
-    string internal constant EXPECTED_VERSION = "4.0.0";
+    string internal constant DEFAULT_SALT = "nihilium-recovery-module-v5";
+    string internal constant EXPECTED_VERSION = "5.0.0";
 
     uint256 internal constant CHAIN_SEPOLIA = 11_155_111;
     uint256 internal constant CHAIN_ARBITRUM_SEPOLIA = 421_614;

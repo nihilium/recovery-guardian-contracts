@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.25;
 
+import { ECDSA } from "solady/utils/ECDSA.sol";
 import { Test } from "forge-std/Test.sol";
 import { GradualVeto } from "../src/GradualVeto.sol";
 import { RecoveryModule } from "../src/RecoveryModule.sol";
@@ -91,7 +92,8 @@ contract RecoveryModuleTest is Test {
         returns (address[] memory signers, bytes[] memory signatures)
     {
         (bytes32 intentHash,) = module.attemptOf(address(account));
-        bytes32 digest = module.resumeDigest(address(account), intentHash);
+        bytes32 digest =
+            ECDSA.toEthSignedMessageHash(module.resumeDigest(address(account), intentHash));
         signers = new address[](2);
         signers[0] = g1;
         signers[1] = g2;
@@ -291,6 +293,54 @@ contract RecoveryModuleTest is Test {
         assertEq(uint8(module.stateOf(address(account))), uint8(GradualVeto.State.ABORTED));
     }
 
+    /// @dev 5.0.0: endorsements are EIP-191 personal signatures. A raw-digest signature — what
+    ///      4.0.0 required, and what no SDK signer produced — is refused.
+    function test_resumeRefusesARawDigestSignature() public {
+        _initiate();
+        vm.prank(pauser);
+        module.pause(address(account));
+        (bytes32 intentHash,) = module.attemptOf(address(account));
+        bytes32 raw = module.resumeDigest(address(account), intentHash);
+        address[] memory signers = new address[](2);
+        signers[0] = g1;
+        signers[1] = g2;
+        bytes[] memory signatures = new bytes[](2);
+        signatures[0] = _sign(g1Key, raw);
+        signatures[1] = _sign(g2Key, raw);
+        vm.expectRevert(RecoveryModule.BadSignature.selector);
+        module.resume(address(account), signers, signatures);
+    }
+
+    /// @dev Audit OCT-L-01: an uninstall kills the attempt, so it must spend the intent's nonce, or
+    ///      the public calldata reopens it after a reinstall with the same key.
+    function test_uninstallSpendsTheNonce_soAReinstallCannotReplayTheIntent() public {
+        RecoveryModule.Intent memory intent = _intent(0, 0);
+        bytes memory signature = _sign(recoveryKey, module.hashIntent(intent));
+        module.initiateRecovery(intent, signature);
+
+        vm.prank(address(account));
+        module.onUninstall("");
+        vm.prank(address(account));
+        module.onInstall(abi.encode(recoveryOwner, _veto()));
+
+        vm.expectRevert(abi.encodeWithSelector(RecoveryModule.WrongNonce.selector, 1, 0));
+        module.initiateRecovery(intent, signature);
+    }
+
+    /// @dev Audit OCT-L-03: a validator the account already has could never be installed by
+    ///      `executeRecovery`, so the attempt is refused at initiation rather than after the
+    /// timelock.
+    function test_initiateRefusesAValidatorTheAccountAlreadyHas() public {
+        vm.prank(address(module));
+        account.installModule(1, newValidator, "");
+        RecoveryModule.Intent memory intent = _intent(0, 0);
+        bytes memory signature = _sign(recoveryKey, module.hashIntent(intent));
+        vm.expectRevert(
+            abi.encodeWithSelector(RecoveryModule.ValidatorAlreadyInstalled.selector, newValidator)
+        );
+        module.initiateRecovery(intent, signature);
+    }
+
     function test_resumeNeedsAThresholdOfDistinctQuorumMembers() public {
         _initiate();
         vm.prank(pauser);
@@ -310,7 +360,9 @@ contract RecoveryModuleTest is Test {
         address[] memory signers = new address[](1);
         signers[0] = g1;
         bytes[] memory signatures = new bytes[](1);
-        signatures[0] = _sign(g1Key, module.resumeDigest(address(account), intentHash));
+        signatures[0] = _sign(
+            g1Key, ECDSA.toEthSignedMessageHash(module.resumeDigest(address(account), intentHash))
+        );
 
         vm.expectRevert(RecoveryModule.NotResumeQuorum.selector);
         module.resume(address(account), signers, signatures);
@@ -324,7 +376,8 @@ contract RecoveryModuleTest is Test {
         module.pause(address(account));
 
         (bytes32 intentHash,) = module.attemptOf(address(account));
-        bytes32 digest = module.resumeDigest(address(account), intentHash);
+        bytes32 digest =
+            ECDSA.toEthSignedMessageHash(module.resumeDigest(address(account), intentHash));
         address[] memory signers = new address[](2);
         signers[0] = g1;
         signers[1] = g1;
@@ -343,7 +396,8 @@ contract RecoveryModuleTest is Test {
 
         (address stranger, uint256 strangerKey) = makeAddrAndKey("stranger");
         (bytes32 intentHash,) = module.attemptOf(address(account));
-        bytes32 digest = module.resumeDigest(address(account), intentHash);
+        bytes32 digest =
+            ECDSA.toEthSignedMessageHash(module.resumeDigest(address(account), intentHash));
         address[] memory signers = new address[](2);
         signers[0] = g1;
         signers[1] = stranger;

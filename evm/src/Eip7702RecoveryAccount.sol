@@ -313,7 +313,8 @@ contract Eip7702RecoveryAccount is ERC1271, Receiver {
         if (signers.length != signatures.length) revert NotResumeQuorum();
         if (signers.length < l.veto.resumeThreshold) revert NotResumeQuorum();
 
-        bytes32 digest = resumeDigest(l.attempt.intentHash);
+        // EIP-191 since 3.0.0, through SignatureCheckerLib; see RecoveryModule.resume.
+        bytes32 digest = ECDSA.toEthSignedMessageHash(resumeDigest(l.attempt.intentHash));
         uint256 counted;
         for (uint256 i = 0; i < signers.length; i++) {
             address signer = signers[i];
@@ -321,7 +322,9 @@ contract Eip7702RecoveryAccount is ERC1271, Receiver {
             for (uint256 j = 0; j < i; j++) {
                 if (signers[j] == signer) revert DuplicateResumeSigner(signer);
             }
-            if (ECDSA.recoverCalldata(digest, signatures[i]) != signer) revert BadSignature();
+            if (!SignatureCheckerLib.isValidSignatureNowCalldata(signer, digest, signatures[i])) {
+                revert BadSignature();
+            }
             counted++;
         }
         if (counted < l.veto.resumeThreshold) revert NotResumeQuorum();
@@ -456,7 +459,7 @@ contract Eip7702RecoveryAccount is ERC1271, Receiver {
     }
 
     function version() external pure returns (string memory) {
-        return "2.0.0";
+        return "3.0.0";
     }
 
     function hashIntent(Intent calldata intent) public view returns (bytes32) {
@@ -538,7 +541,7 @@ contract Eip7702RecoveryAccount is ERC1271, Receiver {
         override
         returns (string memory name_, string memory version_)
     {
-        return ("Nihilium7702RecoveryAccount", "2.0.0");
+        return ("Nihilium7702RecoveryAccount", "3.0.0");
     }
 
     /// @dev ERC-1271 answers for whoever may currently operate this account.
