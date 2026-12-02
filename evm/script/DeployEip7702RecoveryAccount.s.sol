@@ -27,9 +27,10 @@ import { Eip7702RecoveryAccount } from "../src/Eip7702RecoveryAccount.sol";
  *      a deployment.
  */
 contract DeployEip7702RecoveryAccount is Script {
-    /// @dev Bumped to v2 alongside `version() = 2.0.0`, the release fixing the 2026-09-28 audit.
-    string internal constant DEFAULT_SALT = "nihilium-7702-recovery-account-v2";
-    string internal constant EXPECTED_VERSION = "2.0.0";
+    /// @dev Bumped to v3 alongside `version() = 3.0.0`: resume endorsements are EIP-191 personal
+    ///      signatures. v2 was the release fixing the 2026-09-28 audit.
+    string internal constant DEFAULT_SALT = "nihilium-7702-recovery-account-v3";
+    string internal constant EXPECTED_VERSION = "3.0.0";
 
     uint256 internal constant CHAIN_SEPOLIA = 11_155_111;
     uint256 internal constant CHAIN_ARBITRUM_SEPOLIA = 421_614;

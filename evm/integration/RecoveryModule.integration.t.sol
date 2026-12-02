@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.25;
 
+import { ECDSA } from "solady/utils/ECDSA.sol";
 import { Test } from "forge-std/Test.sol";
 import {
     RhinestoneModuleKit,
@@ -100,6 +101,21 @@ contract RecoveryModuleIntegrationTest is RhinestoneModuleKit, Test {
         module.initiateRecovery(intent, _sign(recoveryKey, module.hashIntent(intent)));
     }
 
+    /// @dev Audit OCT-L-03, on a real account: a validator it already has is refused at initiation,
+    ///      instead of maturing into an attempt `executeRecovery` can never complete.
+    function test_initiateRefusesAValidatorTheAccountAlreadyHas() public {
+        instance.installModule(TYPE_VALIDATOR, address(newValidator), "");
+        assertTrue(instance.isModuleInstalled(TYPE_VALIDATOR, address(newValidator)));
+        RecoveryModule.Intent memory intent = _intent(0);
+        bytes memory signature = _sign(recoveryKey, module.hashIntent(intent));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                RecoveryModule.ValidatorAlreadyInstalled.selector, address(newValidator)
+            )
+        );
+        module.initiateRecovery(intent, signature);
+    }
+
     function test_installRegistersTheAccountAsAnExecutor() public {
         assertTrue(instance.isModuleInstalled(TYPE_EXECUTOR, address(module)));
         assertTrue(module.isInitialized(instance.account));
@@ -125,7 +141,9 @@ contract RecoveryModuleIntegrationTest is RhinestoneModuleKit, Test {
         vm.prank(pauser);
         module.pause(instance.account);
 
-        bytes32 digest = module.resumeDigest(instance.account, module.hashIntent(intent));
+        bytes32 digest = ECDSA.toEthSignedMessageHash(
+            module.resumeDigest(instance.account, module.hashIntent(intent))
+        );
         address[] memory signers = new address[](2);
         signers[0] = g1;
         signers[1] = g2;

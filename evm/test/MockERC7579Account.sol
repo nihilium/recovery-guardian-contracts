@@ -71,6 +71,18 @@ contract MockERC7579Account {
         returnData[0] = "";
     }
 
+    function isModuleInstalled(uint256 moduleTypeId, address module, bytes calldata)
+        external
+        view
+        returns (bool)
+    {
+        if (moduleTypeId != 1) return false;
+        for (uint256 i = 0; i < installedValidators.length; i++) {
+            if (installedValidators[i] == module) return true;
+        }
+        return false;
+    }
+
     function installModule(uint256 moduleTypeId, address module, bytes calldata initData) external {
         if (installShouldRevert) revert InstallFailed();
         if (moduleTypeId == 1) {

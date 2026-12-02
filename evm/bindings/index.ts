@@ -11,6 +11,8 @@ export {
     recoveryModuleAbi,
     gradualVetoAbi,
     eip7702RecoveryAccountAbi,
+    guardianFactoryAbi,
+    recoveryGuardianAbi,
 } from "./abi.generated.js";
 
 /**
@@ -52,9 +54,11 @@ export const ModuleType = {
 export const recoveryModuleAddresses: Record<number, string> = {
     // Anvil / local: deployed per-run, so no fixed address. Run `npm run deploy:anvil`.
     //
+    // v5.0.0 — salt keccak256("nihilium-recovery-module-v5"), initcode 0x341f0a39…
+    // Sepolia,          deployed 2026-11-30, block 12245574,     Etherscan-verified.
+    11155111: "0xb9cad1EE970794F6aB70D0eD508166B54eaE1681",
+    //
     // v4.0.0 — salt keccak256("nihilium-recovery-module-v4"), initcode 0x7aa3c75a…
-    // Sepolia,          deployed 2026-10-16, block 11926542,     Etherscan-verified.
-    11155111: "0xCB129Ff40DaBf0954585Ff5e3b264a028fb61Ab0",
     // Arbitrum Sepolia, deployed 2026-10-16, L2 block 319712116, Arbiscan-verified.
     421614: "0xCB129Ff40DaBf0954585Ff5e3b264a028fb61Ab0",
     //
@@ -73,7 +77,7 @@ export const recoveryModuleAddresses: Record<number, string> = {
  * talking to.
  */
 export const recoveryModuleVersions: Record<number, string> = {
-    11155111: "4.0.0",
+    11155111: "5.0.0",
     42161: "2.0.0",
     421614: "4.0.0",
 };
@@ -87,17 +91,18 @@ export const recoveryModuleVersions: Record<number, string> = {
  * cannot be swapped underneath one.
  */
 export const eip7702AccountAddresses: Record<number, string> = {
+    // v3.0.0 — salt keccak256("nihilium-7702-recovery-account-v3")
+    // Sepolia,          deployed 2026-11-30, block 12245575,     Etherscan-verified.
+    11155111: "0x1A6dEB8FF423858ed6D75df501D1494C909Ff2dE",
+    //
     // v2.0.0 — salt keccak256("nihilium-7702-recovery-account-v2"), initcode 0x21d951ef…
-    // Both entries below have been checked to hold byte-identical code.
-    // Sepolia,          deployed 2026-10-16, block 11926545,     Etherscan-verified.
-    11155111: "0xE64f4F8515B872aeEf99989eDFd12759caa0eD6f",
     // Arbitrum Sepolia, deployed 2026-10-07, L2 block 11865045.
     421614: "0xE64f4F8515B872aeEf99989eDFd12759caa0eD6f",
 };
 
 /** Which version each chain in `eip7702AccountAddresses` runs. */
 export const eip7702AccountVersions: Record<number, string> = {
-    11155111: "2.0.0",
+    11155111: "3.0.0",
     421614: "2.0.0",
 };
 
@@ -122,6 +127,9 @@ export const legacyEip7702AccountAddresses: Record<string, Record<number, string
     // Arbitrum Sepolia, deployed 2026-09-29, L2 block 11806203. Adds `receive()` and the ERC-721 /
     // ERC-1155 receiver hooks to v1.0.0, and nothing else.
     "1.1.0": { 421614: "0x2577F7c15EBf513b28379a29F98391BD3943cA76" },
+    // salt keccak256("nihilium-7702-recovery-account-v2"). Sepolia, deployed 2026-10-16, block
+    // 11926545, superseded 2026-11-30 (SDK-1). Still current on Arbitrum Sepolia.
+    "2.0.0": { 11155111: "0xE64f4F8515B872aeEf99989eDFd12759caa0eD6f" },
 };
 
 /**
@@ -143,9 +151,14 @@ export const legacyRecoveryModuleAddresses: Record<string, Record<number, string
     "2.0.0": { 11155111: "0x55c469aBe9D19db9f88ef023af759FF540B3bCD8" },
     // v3.0.0 on Arbitrum Sepolia — resumes bound to the attempt. Superseded 2026-10-16.
     "3.0.0": { 421614: "0xb1e4b94804a0E770A8c84C2BD62B2Ee6F93AD4E9" },
+    // v4.0.0 on Sepolia — SDK-1, OCT-L-01, OCT-L-03. Superseded 2026-11-30; current on Arbitrum Sepolia.
+    "4.0.0": { 11155111: "0xCB129Ff40DaBf0954585Ff5e3b264a028fb61Ab0" },
 };
 
-/** A security finding that affects a deployed version. Ids refer to the 2026-09-28 audit. */
+/**
+ * A finding that affects a deployed version. Bare ids (H-1, M-2…) refer to the 2026-09-28 audit,
+ * `OCT-` ids to the 2026-10-22 review, and `SDK-` ids to defects found against the SDK itself.
+ */
 export interface KnownIssue {
     readonly id: string;
     readonly severity: "high" | "medium" | "low";
@@ -180,6 +193,29 @@ const UNBOUNDED_PAUSE: KnownIssue = {
         "pauseCeilingSeconds bounds each pause, not the total: the pause authority can re-pause " +
         "after every ceiling and hold an attempt indefinitely unless the resume quorum acts.",
 };
+const RESUME_EXPECTS_RAW_DIGEST: KnownIssue = {
+    id: "SDK-1",
+    severity: "medium",
+    summary:
+        "resume() recovers each endorsement over the raw digest, but the SDK's QuorumSigner signs an " +
+        "EIP-191 personal message over it, so every resume the SDK submits reverts. A pause then " +
+        "lasts until its ceiling; abort still works. Fixed in RecoveryModule 5.0.0 and " +
+        "Eip7702RecoveryAccount 3.0.0.",
+};
+const UNINSTALL_KEEPS_NONCE: KnownIssue = {
+    id: "OCT-L-01",
+    severity: "low",
+    summary:
+        "onUninstall does not spend the nonce: after a reinstall with the same recovery key, anyone " +
+        "can resubmit the killed intent's public calldata and restart the attempt.",
+};
+const INSTALLED_VALIDATOR_ACCEPTED: KnownIssue = {
+    id: "OCT-L-03",
+    severity: "low",
+    summary:
+        "initiateRecovery accepts a validator the account already has; executeRecovery then can " +
+        "never succeed and the attempt blocks new ones until aborted.",
+};
 const RECOVERY_OWNER_MAY_HOLD_VETO_ROLE: KnownIssue = {
     id: "L-3",
     severity: "low",
@@ -208,7 +244,8 @@ export const recoveryModuleKnownIssues: Record<string, readonly KnownIssue[]> = 
         RESUME_REPLAY_ACROSS_PAUSES, ABORTED_INTENT_REOPENABLE, UNBOUNDED_PAUSE,
         RECOVERY_OWNER_MAY_HOLD_VETO_ROLE,
     ],
-    "4.0.0": [],
+    "4.0.0": [RESUME_EXPECTS_RAW_DIGEST, UNINSTALL_KEEPS_NONCE, INSTALLED_VALIDATOR_ACCEPTED],
+    "5.0.0": [],
 };
 
 /** Known issues per `Eip7702RecoveryAccount` version; see `recoveryModuleKnownIssues`. */
@@ -261,7 +298,8 @@ export const eip7702AccountKnownIssues: Record<string, readonly KnownIssue[]> = 
         },
         RECOVERY_OWNER_MAY_HOLD_VETO_ROLE,
     ],
-    "2.0.0": [],
+    "2.0.0": [RESUME_EXPECTS_RAW_DIGEST],
+    "3.0.0": [],
 };
 
 export function recoveryModuleVersion(chainId: number): string {
@@ -295,4 +333,74 @@ export function recoveryModuleAddress(chainId: number): string {
         );
     }
     return address;
+}
+
+/**
+ * `GuardianFactory` deployments, per chain id, with the `RecoveryGuardian` implementation each one
+ * created.
+ *
+ * Both addresses are listed because both are inputs to a guardian's address: it is
+ * `CREATE2(factory, configHash, keccak256(initCode(implementation, args)))`. Anyone checking an
+ * address offline needs the pair, and the implementation is fixed by the factory (its constructor
+ * creates it), so the two never vary independently.
+ *
+ * Unlike the module and the 7702 account, **a guardian commits to a factory version at the moment
+ * its address is handed out**, long before anything is deployed there. A factory listed here must
+ * therefore stay deployable at that address on that chain for as long as any guardian derived from
+ * it might be needed.
+ */
+export interface GuardianFactoryDeployment {
+    readonly factory: string;
+    readonly implementation: string;
+    readonly version: string;
+    /** The factory's deployment block: no `GuardianDeployed` event can be older. */
+    readonly deployedAtBlock: number;
+}
+
+export const guardianFactoryDeployments: Record<number, GuardianFactoryDeployment> = {
+    // Anvil / local: deployed per run. Run `npm run deploy:guardian:anvil`.
+    //
+    // v2.0.0 — salt keccak256("nihilium-recovery-guardian-factory-v2"), initcode 0xa1bf4f1b…
+    // Sepolia, deployed 2026-12-01, block 12250211, both contracts Etherscan-verified.
+    //
+    // v1.0.0 — salt …-v1, factory 0xC5d7C0409c078BA6A6c68db3AF890D868CD11a19, implementation
+    // 0x9cBdc39DBB9Bc79FDa1d459187c39a848B74afA9, Sepolia block 12245577. Superseded 2026-12-01
+    // (GUARDIAN-1). Its guardians are derived from it and stay deployable only through it.
+    11155111: {
+        factory: "0xd4Ce5759D399149ecE820Dd324A04b7F66A30cC7",
+        implementation: "0xA69A7EB41aef9898cB91254266da4c8CF42CB21E",
+        version: "2.0.0",
+        deployedAtBlock: 12250211,
+    },
+};
+
+/** Membership bound `GuardianFactory` enforces on the resume quorum. */
+export const GUARDIAN_MAX_RESUME_MEMBERS = 16;
+
+/** Known issues per `RecoveryGuardian` version; see `recoveryModuleKnownIssues`. */
+export const recoveryGuardianKnownIssues: Record<string, readonly KnownIssue[]> = {
+    "1.0.0": [
+        {
+            id: "GUARDIAN-1",
+            severity: "high",
+            summary:
+                "execute() counts a call that returned normally as done. A wallet that swallows a " +
+                "failed inner call (a Safe's execTransactionFromModule returns false) lets anyone " +
+                "execute with a gas limit that starves it: the guardian is spent and the account is " +
+                "unchanged, for good if the old key is lost. Fixed in 2.0.0 by intent checks on the " +
+                "outcome.",
+        },
+    ],
+    "2.0.0": [],
+};
+
+export function guardianFactoryDeployment(chainId: number): GuardianFactoryDeployment {
+    const deployment = guardianFactoryDeployments[chainId];
+    if (!deployment) {
+        throw new Error(
+            `GuardianFactory is not deployed on chain ${chainId}. Deploy it with ` +
+            `script/DeployGuardianFactory.s.sol and add it to guardianFactoryDeployments.`,
+        );
+    }
+    return deployment;
 }

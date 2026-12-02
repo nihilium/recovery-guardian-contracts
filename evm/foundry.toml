@@ -18,6 +18,8 @@ optimizer_runs = 200
 # by the TypeScript veto machine, which is the oracle both implementations are checked against.
 fs_permissions = [
     { access = "read", path = "./test/fixtures" },
+    # GuardianVectors regenerates this one fixture when WRITE_GUARDIAN_VECTORS=true.
+    { access = "read-write", path = "./test/fixtures/guardian-vectors.json" },
     # DeployRecoveryModule records the deployed address under deployments/<chainid>.json.
     { access = "read-write", path = "./deployments" },
 ]

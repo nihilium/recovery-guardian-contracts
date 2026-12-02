@@ -1,0 +1,8 @@
+{
+  "chainId": 11155111,
+  "deployedAtBlock": 12245575,
+  "initCodeHash": "0x363746c7bf174e8b6e355719caa58bd58df1a5cb76662e796dbf7ea13fa72187",
+  "recoveryAccount": "0x1A6dEB8FF423858ed6D75df501D1494C909Ff2dE",
+  "salt": "0x98f64f8ef15f6776fd90b1e73d6deb1318997d36a423fba576da0ab2cd0d1879",
+  "version": "3.0.0"
+}

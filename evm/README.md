@@ -1,6 +1,7 @@
 # evm
 
-The ERC-7579 recovery module and the graduated-veto state machine for
+The ERC-7579 recovery module, the EIP-7702 recovery account, the counterfactual recovery guardian
+and the graduated-veto state machine for
 [nihilium-recovery-sdk](https://github.com/nihilium/recovery-sdk), plus the generated ABI surface
 the TypeScript SDK consumes. See the [repo root](../README.md) for how this fits alongside other
 chains.
@@ -11,16 +12,41 @@ needs the TypeScript build.
 
 ```bash
 npm install            # ModuleKit's Solidity deps
-npm test               # 118 tests, including 2048-run fuzzing and the TS↔Solidity differential
+npm test               # 148 tests, including 2048-run fuzzing and the TS↔Solidity differential
 npm run test:accounts  # the recovery lifecycle on real Default/Safe/Kernel/Nexus accounts
 npm run build          # forge build + ABI bindings + tsc
 ```
 
-## Security advisory — upgrade to RecoveryModule 4.0.0 / Eip7702RecoveryAccount 2.0.0
+## Security advisory — GuardianFactory 2.0.0
 
-An audit on 2026-09-28 found issues in **every deployed version**. The fixed versions are in this
-tree and **not yet deployed**. `bindings/index.ts` lists each deployed version's issues in
-`recoveryModuleKnownIssues` / `eip7702AccountKnownIssues`.
+GuardianFactory / RecoveryGuardian **1.0.0** (Sepolia, 2026-11-30) has **GUARDIAN-1**, fixed in
+**2.0.0** (Sepolia, 2026-12-01):
+
+| Issue | Affects | Fixed by |
+|---|---|---|
+| **GUARDIAN-1** (high) `execute` counts a call that returned normally as done. A wallet that swallows a failed inner call (a Safe's `execTransactionFromModule` returns `false`) lets anyone, since `execute` is permissionless, submit with a gas limit that starves that call: the guardian is spent and the account is unchanged, for good if the old key is lost. `eth_estimateGas` finds that same limit by accident. | guardian v1 | `Intent.checks`: static calls on the outcome (`isOwner(newOwner)`), signed with the intent; any failure reverts `CheckFailed` and leaves the attempt `EXECUTABLE` |
+
+`test_checks_withoutThem_aStarvedSubmitBurnsTheGuardian` reproduces the attack against a Safe-style
+mock across a sweep of gas limits; `test_checks_aSwallowedFailureCannotSpendTheGuardian_atAnyGasLimit`
+shows no limit burns a guardian whose intent checks the outcome.
+
+## Security advisory — upgrade to RecoveryModule 5.0.0 / Eip7702RecoveryAccount 3.0.0
+
+The deployed RecoveryModule 4.0.0 and Eip7702RecoveryAccount 2.0.0 have issues of their own,
+fixed in RecoveryModule 5.0.0 and Eip7702RecoveryAccount 3.0.0, **deployed on Ethereum Sepolia**
+(Arbitrum Sepolia still runs the old ones):
+
+| Issue | Affects | Fixed by |
+|---|---|---|
+| **SDK-1** `resume` recovers endorsements over the raw digest, but the SDK's `QuorumSigner` signs an EIP-191 personal message, so every SDK-submitted resume reverts (a pause lasts until its ceiling; abort works) | module v4, 7702 v2 | endorsements are EIP-191, checked with `SignatureCheckerLib` (a resume seat may be an ERC-1271 contract) |
+| **OCT-L-01** `onUninstall` leaves the nonce alone, so a killed intent replays after a reinstall with the same key | module ≤ v4 | `onUninstall` spends the nonce |
+| **OCT-L-03** `initiateRecovery` accepts a validator the account already has; `executeRecovery` can then never succeed | module ≤ v4 | refused at initiation (`ValidatorAlreadyInstalled`) |
+
+### Earlier: RecoveryModule 4.0.0 / Eip7702RecoveryAccount 2.0.0
+
+An audit on 2026-09-28 found issues in every version deployed before it; the fixes shipped as
+RecoveryModule 4.0.0 and Eip7702RecoveryAccount 2.0.0 on 2026-10-16. `bindings/index.ts` lists each
+deployed version's issues in `recoveryModuleKnownIssues` / `eip7702AccountKnownIssues`.
 
 | Issue | Affects | Fixed by |
 |---|---|---|
@@ -38,15 +64,20 @@ delegates to) the fixed version.
 
 ## Deployments
 
-**RecoveryModule v4.0.0 and Eip7702RecoveryAccount v2.0.0** — current, no known issues. Deployed
-on Ethereum Sepolia and Arbitrum Sepolia; see [`deployments/README.md`](deployments/README.md).
+**Ethereum Sepolia runs the current versions**, deployed 2026-11-30 (guardian 2026-12-01) and Etherscan-verified; see
+[`deployments/README.md`](deployments/README.md).
 
-| Contract | Address (Sepolia and Arbitrum Sepolia) |
+| Contract | Sepolia (11155111) |
 |---|---|
-| RecoveryModule 4.0.0 | `0xCB129Ff40DaBf0954585Ff5e3b264a028fb61Ab0` |
-| Eip7702RecoveryAccount 2.0.0 | `0xE64f4F8515B872aeEf99989eDFd12759caa0eD6f` |
+| RecoveryModule 5.0.0 | `0xb9cad1EE970794F6aB70D0eD508166B54eaE1681` |
+| Eip7702RecoveryAccount 3.0.0 | `0x1A6dEB8FF423858ed6D75df501D1494C909Ff2dE` |
+| GuardianFactory 2.0.0 | `0xd4Ce5759D399149ecE820Dd324A04b7F66A30cC7` |
+| RecoveryGuardian 2.0.0 (implementation) | `0xA69A7EB41aef9898cB91254266da4c8CF42CB21E` |
 
-Older deployed versions have known issues; see the advisory above. Arbitrum One still runs v2.0.0.
+**Arbitrum Sepolia still runs RecoveryModule 4.0.0 and Eip7702RecoveryAccount 2.0.0**
+(`0xCB129Ff4…1Ab0`, `0xE64f4F85…eD6f`), with the issues above — SDK-1 breaks resume through the SDK.
+
+Older deployed versions have known issues; see the advisory above. Arbitrum One still runs module v2.0.0.
 
 **RecoveryModule v2.0.0** — the veto clock counts wall-clock seconds, not block heights.
 
@@ -83,6 +114,53 @@ keyed by account. It has no owner, no admin and no upgrade path — a fix means 
 and each account choosing to install it. An upgradeable recovery module would mean whoever holds the
 upgrade key can rewrite the veto rules on every account at once, which would undo the separation of
 powers the whole design rests on.
+
+## Counterfactual recovery guardian
+
+`GuardianFactory` and `RecoveryGuardian` (1.0.0) turn recovery setup into **an address and nothing
+else**. A guardian's address commits, through one hash, to the account it is for, the recovery
+owner, the pause and abort authorities, the resume quorum, the timelock and the pause ceiling:
+
+    configHash = EIP-712 hashStruct(GuardianConfig)                 // no domain
+    args       = abi.encode(configHash, timelockSeconds, pauseCeilingSeconds)
+    guardian   = CREATE2(factory, salt = configHash, keccak256(LibClone.initCode(implementation, args)))
+
+A wallet records that address as its guardian however it records guardians; nothing is deployed and
+nothing about the setup is on-chain until a recovery starts. `GuardianFactory.deployAndInitiate`
+then deploys the clone and opens the attempt in one transaction, and emits the full config so the
+pause and abort holders can act without ever having seen the seal.
+
+- **Only the hash is stored**, in the clone's code. Every entry point takes the full
+  `GuardianConfig` in calldata and reverts `WrongConfig` unless it hashes to the commitment.
+- **The recovery key signs at recovery time**, not at setup: an `Intent` of calls to make, checks
+  on their outcome, and hashes to approve through ERC-1271. After the timelock and the veto,
+  `execute` approves those hashes, makes those calls, then runs the checks. Which of them the wallet
+  honours is the wallet's choice of what a guardian may do.
+- **Spent only if the recovery happened.** Each check is a `staticcall` whose return data must hash
+  to its `resultHash`, or the whole recovery reverts (`CheckFailed`) and the attempt stays
+  `EXECUTABLE`. A wallet that swallows a failed call (a Safe module call) can't be made to spend
+  its guardian by a submitter who starves that call of gas (GUARDIAN-1).
+- **Single-use.** `EXECUTED` is final. Re-protecting an account yields a new address, which the
+  wallet swaps in — the old one stays a guardian until the wallet removes it.
+- **`initiate` consumes the nonce**, so a signed intent opens at most one attempt (OCT-L-01), and a
+  matured attempt whose action reverts can be superseded by a freshly signed one (OCT-L-03).
+- **Resume endorsements are EIP-191 personal signatures** over `resumeDigest()`, checked with
+  `SignatureCheckerLib`, so a resume seat can be a contract (I-06). At most 16 members.
+- **`account` may be zero (unbound)**, for a wallet whose own address commits to its guardian list —
+  binding would make the two addresses depend on each other.
+- Non-upgradeable ERC-1167 clones; the implementation refuses to act as a guardian itself.
+
+The derivation is pinned three ways: `test/RecoveryGuardian.t.sol` re-derives it from the type
+string, the factory's `hashConfig`/`cloneArgs`/`initCodeHash`/`predict`/`intentDigest` views expose
+every intermediate value, and `test/fixtures/guardian-vectors.json` holds golden vectors that the
+SDK's TypeScript must reproduce byte for byte (`WRITE_GUARDIAN_VECTORS=true forge test
+--match-contract GuardianVectors` regenerates them; any source change, comments included, moves the
+factory's address and therefore the vectors).
+
+Deploy with `npm run deploy:guardian:<chain>[:dry]`; the record lands in
+`deployments/guardian-factory/<version>/<chainid>.json`, and `guardianFactoryDeployments` in the
+bindings must list both the factory and its implementation. **A listed factory must stay deployable
+at that address**: guardian addresses are handed out against it long before anything is deployed.
 
 ### The veto clock is wall-clock seconds
 

@@ -69,6 +69,20 @@ library GradualVeto {
         uint64 checkpointTime;
     }
 
+    /**
+     * @notice The only two `Config` fields the state machine reads.
+     * @dev Every transition below is written against a `Clock`, and the `Config storage` entry
+     *      points are one-line delegations to it. That split exists for `RecoveryGuardian`, which
+     *      keeps no `Config` in storage at all — only a hash of it, with these two numbers in its
+     *      immutable args — and so needs the machine without the storage struct around it. One
+     *      machine either way: `test/VetoDifferential.t.sol` drives it through the `Config` path,
+     *      and that path is this one.
+     */
+    struct Clock {
+        uint64 timelockSeconds;
+        uint64 pauseCeilingSeconds;
+    }
+
     error NotInitiated();
     error NotPaused();
     error NotExecutable();
@@ -86,6 +100,15 @@ library GradualVeto {
      *      paying gas to notice it, which is exactly the permanent-lockout failure it prevents.
      */
     function project(Config storage config, Attempt memory attempt)
+        internal
+        view
+        returns (Attempt memory)
+    {
+        return project(clockOf(config), attempt);
+    }
+
+    /// @notice `project` against a bare `Clock`. See `Clock`.
+    function project(Clock memory config, Attempt memory attempt)
         internal
         view
         returns (Attempt memory)
@@ -130,6 +153,10 @@ library GradualVeto {
 
     /// @notice Bring storage up to date with the projected clock.
     function settle(Config storage config, Attempt storage attempt) internal {
+        settle(clockOf(config), attempt);
+    }
+
+    function settle(Clock memory config, Attempt storage attempt) internal {
         Attempt memory projected = project(config, attempt);
         attempt.state = projected.state;
         attempt.accruedSeconds = projected.accruedSeconds;
@@ -150,6 +177,10 @@ library GradualVeto {
      *         Also not legal once the attempt's pause budget (`pauseCeilingSeconds`) is spent.
      */
     function pause(Config storage config, Attempt storage attempt) internal {
+        pause(clockOf(config), attempt);
+    }
+
+    function pause(Clock memory config, Attempt storage attempt) internal {
         settle(config, attempt);
         // Terminality is reported separately from "wrong state": "this recovery is already over" is
         // an actionable answer for a watchtower, whereas "not initiated" sends it looking for a
@@ -163,6 +194,10 @@ library GradualVeto {
     /// @notice PAUSED -> INITIATED. The accrued timelock is preserved: the clock stopped, it did
     /// not reset. The pause budget spent so far stays spent.
     function resume(Config storage config, Attempt storage attempt) internal {
+        resume(clockOf(config), attempt);
+    }
+
+    function resume(Clock memory config, Attempt storage attempt) internal {
         settle(config, attempt);
         if (isTerminal(attempt.state)) revert AlreadyTerminal();
         if (attempt.state != State.PAUSED) revert NotPaused();
@@ -171,6 +206,10 @@ library GradualVeto {
 
     /// @notice Any non-terminal -> ABORTED. Irreversible.
     function abort(Config storage config, Attempt storage attempt) internal {
+        abort(clockOf(config), attempt);
+    }
+
+    function abort(Clock memory config, Attempt storage attempt) internal {
         settle(config, attempt);
         if (attempt.state == State.NONE) revert NotInitiated();
         if (isTerminal(attempt.state)) revert AlreadyTerminal();
@@ -182,9 +221,17 @@ library GradualVeto {
      *         veto authority can drive.
      */
     function execute(Config storage config, Attempt storage attempt) internal {
+        execute(clockOf(config), attempt);
+    }
+
+    function execute(Clock memory config, Attempt storage attempt) internal {
         settle(config, attempt);
         if (attempt.state != State.EXECUTABLE) revert NotExecutable();
         attempt.state = State.EXECUTED;
+    }
+
+    function clockOf(Config storage config) internal view returns (Clock memory) {
+        return Clock(config.timelockSeconds, config.pauseCeilingSeconds);
     }
 
     function isTerminal(State state) internal pure returns (bool) {

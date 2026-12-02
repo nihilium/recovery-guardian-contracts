@@ -10,7 +10,7 @@ implementation, one directory per chain.
 
 | Directory | Chain | Status |
 |---|---|---|
-| [`evm/`](evm/) | Ethereum and other EVM chains (Foundry) | Live on Sepolia, Arbitrum One and Arbitrum Sepolia — **every deployed version has known issues**, see the advisory in [`evm/README.md`](evm/README.md) |
+| [`evm/`](evm/) | Ethereum and other EVM chains (Foundry) | RecoveryModule 5.0.0, Eip7702RecoveryAccount 3.0.0 and the counterfactual `GuardianFactory` 2.0.0 live on Sepolia; Arbitrum Sepolia runs module 4.0.0 / 7702 2.0.0 and Arbitrum One module 2.0.0, both with known issues — see [`evm/README.md`](evm/README.md). |
 | [`solana/`](solana/) | Solana (Anchor) | Vault program deployed on devnet (lamports only); the SPL-token build and the stranded-lamport sweep are written, tested and carry a **new program id**, not yet deployed. The Squads guard is not written. See [`solana/README.md`](solana/README.md) |
 
 `nihilium-recovery-sdk` pulls this whole repo in as a single git submodule mounted at `onchain/`,

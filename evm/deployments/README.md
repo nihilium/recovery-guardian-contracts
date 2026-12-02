@@ -5,6 +5,7 @@ contract and version:
 
     recovery-module/<version>/<chainid>.json              DeployRecoveryModule
     eip7702-recovery-account/<version>/<chainid>.json     DeployEip7702RecoveryAccount
+    guardian-factory/<version>/<chainid>.json             DeployGuardianFactory (also records the implementation)
 
 Versioned so a new release can never overwrite an older one's record: every version stays
 on-chain for good, so its record has to as well. These files are committed — the contracts are
@@ -12,7 +13,10 @@ immutable and shared by every account on a chain, so their address, salt and ini
 of the repo's public record, not local scratch state.
 
 The fixed releases from the 2026-09-28 audit — RecoveryModule 4.0.0 and Eip7702RecoveryAccount
-2.0.0 — are deployed on Ethereum Sepolia and Arbitrum Sepolia and have no known issues. Every older
+2.0.0 — are deployed on Ethereum Sepolia and Arbitrum Sepolia. Both have since been found to reject
+the SDK's EIP-191 resume endorsements (SDK-1), and the module carries OCT-L-01 and OCT-L-03; the
+fixes are RecoveryModule 5.0.0 and Eip7702RecoveryAccount 3.0.0, deployed on Ethereum Sepolia on
+2026-11-30 (Arbitrum Sepolia still runs the old ones). Every older
 version below has known security issues; see the advisory in [`../README.md`](../README.md).
 
 `initCodeHash` is the value that makes the address checkable. Anyone can recompute it from this
@@ -20,19 +24,47 @@ source tree at the pinned solc version and confirm the address is what CREATE2 m
 
 ## Chains
 
-### RecoveryModule v4.0.0 — current
+### RecoveryModule v5.0.0 — current
+
+| Chain | Chain id | Address | |
+|---|---|---|---|
+| Ethereum Sepolia | 11155111 | `0xb9cad1EE970794F6aB70D0eD508166B54eaE1681` | block 12245574, Etherscan, verified |
+
+### Eip7702RecoveryAccount v3.0.0 — current
+
+| Chain | Chain id | Address | |
+|---|---|---|---|
+| Ethereum Sepolia | 11155111 | `0x1A6dEB8FF423858ed6D75df501D1494C909Ff2dE` | block 12245575, Etherscan, verified |
+
+### GuardianFactory v2.0.0 — current
+
+| Chain | Chain id | Factory | Implementation | |
+|---|---|---|---|---|
+| Ethereum Sepolia | 11155111 | `0xd4Ce5759D399149ecE820Dd324A04b7F66A30cC7` | `0xA69A7EB41aef9898cB91254266da4c8CF42CB21E` | block 12250211, both Etherscan-verified |
+
+### GuardianFactory v1.0.0 — superseded (GUARDIAN-1)
+
+| Chain | Chain id | Factory | Implementation | |
+|---|---|---|---|---|
+| Ethereum Sepolia | 11155111 | `0xC5d7C0409c078BA6A6c68db3AF890D868CD11a19` | `0x9cBdc39DBB9Bc79FDa1d459187c39a848B74afA9` | block 12245577, both Etherscan-verified |
+
+Guardian addresses commit to the factory *and* its implementation, so a factory listed in the
+bindings must remain deployable at that address for as long as any guardian derived from it might
+be needed.
+
+### RecoveryModule v4.0.0 — superseded on Sepolia (SDK-1, OCT-L-01, OCT-L-03)
 
 | Chain | Chain id | Address | |
 |---|---|---|---|
 | Ethereum Sepolia | 11155111 | `0xCB129Ff40DaBf0954585Ff5e3b264a028fb61Ab0` | Etherscan, verified |
-| Arbitrum Sepolia | 421614 | `0xCB129Ff40DaBf0954585Ff5e3b264a028fb61Ab0` | Arbiscan, verified |
+| Arbitrum Sepolia | 421614 | `0xCB129Ff40DaBf0954585Ff5e3b264a028fb61Ab0` | Arbiscan, verified — still current there |
 
-### Eip7702RecoveryAccount v2.0.0 — current
+### Eip7702RecoveryAccount v2.0.0 — superseded on Sepolia (SDK-1)
 
 | Chain | Chain id | Address | |
 |---|---|---|---|
 | Ethereum Sepolia | 11155111 | `0xE64f4F8515B872aeEf99989eDFd12759caa0eD6f` | Etherscan, verified |
-| Arbitrum Sepolia | 421614 | `0xE64f4F8515B872aeEf99989eDFd12759caa0eD6f` | |
+| Arbitrum Sepolia | 421614 | `0xE64f4F8515B872aeEf99989eDFd12759caa0eD6f` | still current there |
 
 Deploying on Sepolia needs `--skip-simulation`: Sepolia now prices contract creation far above what
 Foundry's local EVM simulates (the node estimates ~17.4M gas for the module where forge simulates
