@@ -14,7 +14,8 @@ describe("package exports", () => {
 
     it("hands out everything the integration path needs", () => {
         for (const name of [
-            "vaultAddress", "vaultSolAddress",
+            "vaultAddress", "vaultSolAddress", "vaultTokenAddress",
+            "TOKEN_PROGRAM_ID", "TOKEN_2022_PROGRAM_ID", "ASSOCIATED_TOKEN_PROGRAM_ID",
             "digestsFor", "clusterTag", "vetoFingerprint",
             "signAll", "ed25519MultiSignatureInstruction",
             "recoveryVaultIdl",
@@ -31,6 +32,9 @@ describe("package exports", () => {
         expect(bindings.recoveryVaultIdl.instructions.map((i) => i.name)).to.include.members([
             "create_vault", "register", "initiate_recovery",
             "pause", "resume", "abort", "execute_recovery", "execute_transfer",
+            // The instructions that can move value, all three named so a build that drops one
+            // fails here rather than leaving a vault whose holdings silently cannot leave.
+            "execute_token_transfer", "sweep_state_lamports",
         ]);
     });
 

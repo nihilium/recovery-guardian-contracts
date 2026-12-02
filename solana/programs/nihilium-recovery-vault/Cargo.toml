@@ -1,6 +1,6 @@
 [package]
 name = "nihilium-recovery-vault"
-version = "0.7.2"
+version = "0.8.0"
 edition = "2021"
 license = "MIT"
 description = "Identity-gated, graduated-veto recovery for a program-owned Solana vault."
@@ -15,12 +15,15 @@ cpi = ["no-entrypoint"]
 no-entrypoint = []
 no-idl = []
 no-log-ix-name = []
-idl-build = ["anchor-lang/idl-build", "nihilium-recovery-common/idl-build"]
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build", "nihilium-recovery-common/idl-build"]
 localnet = ["nihilium-recovery-common/localnet"]
 devnet = ["nihilium-recovery-common/devnet"]
 mainnet = ["nihilium-recovery-common/mainnet"]
 
 [dependencies]
 anchor-lang = "0.31.1"
+# `token_interface` needs both: `token` supplies the classic program id the interface accepts
+# alongside Token-2022's, and `token_2022` is what gates the module itself.
+anchor-spl = { version = "0.31.1", default-features = false, features = ["token", "token_2022"] }
 gradual-veto = { path = "../../crates/gradual-veto" }
 nihilium-recovery-common = { path = "../../crates/nihilium-recovery-common", default-features = false }

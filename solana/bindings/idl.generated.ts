@@ -5,10 +5,10 @@
  * IDL can be found at `target/idl/nihilium_recovery_vault.json`.
  */
 export type NihiliumRecoveryVault = {
-  "address": "DaLebS3k5gD1k42uGU6LPnSP9qTNwYxaKqLQBb7BqgkG",
+  "address": "G6fjmpEyDTDSQNW3zmVdgV51yuEEh2Gdf2AUBoZBJh4K",
   "metadata": {
     "name": "nihiliumRecoveryVault",
-    "version": "0.7.2",
+    "version": "0.8.0",
     "spec": "0.1.0",
     "description": "Identity-gated, graduated-veto recovery for a program-owned Solana vault."
   },
@@ -103,7 +103,8 @@ export type NihiliumRecoveryVault = {
         {
           "name": "vaultSol",
           "docs": [
-            "stored; never written to by this program except through a signed system transfer."
+            "Derived here so its bump can be stored; never written to by this program except through a",
+            "signed system transfer, and it signs for token withdrawals from the same seeds."
           ],
           "pda": {
             "seeds": [
@@ -180,14 +181,116 @@ export type NihiliumRecoveryVault = {
       ]
     },
     {
+      "name": "executeTokenTransfer",
+      "docs": [
+        "Move SPL tokens out of the vault. Another of the three instructions that can move value,",
+        "gated on the current owner on exactly the same terms as `execute_transfer`.",
+        "",
+        "Equally unreachable by the recovery key, the pause authority, the abort authority and the",
+        "resume quorum. Confinement covers tokens exactly as it covers lamports, and `tests/` asserts",
+        "the same four rejections for this instruction as it does for `execute_transfer`.",
+        "",
+        "**Tokens arrive with no instruction at all.** A token account owned by the vault's `sol` PDA",
+        "needs no permission to create and nothing from this program to be credited, so a sender",
+        "derives it as an associated token account and transfers in — with",
+        "`allowOwnerOffCurve: true`, because a PDA is never on the ed25519 curve and the ordinary",
+        "derivation helper rejects it. This is the counterpart of the EVM account receiving an ERC-20",
+        "by plain `transfer` with no hook: the program has no deposit path, no accept-list and no",
+        "rent logic, and only ever moves value out.",
+        "",
+        "**`TransferChecked`, never `Transfer`.** Decimals are read from the mint account rather than",
+        "supplied by the caller, so a client that guessed them cannot silently move the wrong",
+        "quantity. One code path serves both token programs: the CPI is routed to whatever",
+        "`token_program` names, and the base `TransferChecked` layout is byte-identical across them.",
+        "",
+        "**Token-2022 extensions, stated plainly.** Any mint may be pushed into a vault, Token-2022",
+        "included, and this program vets nothing — the same unconditional acceptance the EVM account",
+        "gives every ERC-20. Three consequences follow, none of them fixable from here: a",
+        "`transfer_fee` mint delivers `amount - fee`, so the destination's delta is *not* `amount`; a",
+        "`permanent_delegate` can move the vault's tokens with this program never being invoked; and a",
+        "`transfer_hook` mint requires extra account metas this instruction does not supply, so its",
+        "transfer fails instead of running someone else's hook code — it fails closed, but it fails.",
+        "Whoever chooses the mint owns that choice."
+      ],
+      "discriminator": [
+        56,
+        178,
+        89,
+        210,
+        83,
+        156,
+        33,
+        36
+      ],
+      "accounts": [
+        {
+          "name": "vault"
+        },
+        {
+          "name": "owner",
+          "signer": true
+        },
+        {
+          "name": "vaultSol",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "vault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sourceToken",
+          "writable": true
+        },
+        {
+          "name": "mint",
+          "docs": [
+            "Read-only: `TransferChecked` names the mint read-only in both token programs, and the CPI",
+            "cannot ask for more writability than the outer instruction granted."
+          ]
+        },
+        {
+          "name": "destinationToken",
+          "writable": true
+        },
+        {
+          "name": "tokenProgram",
+          "docs": [
+            "`Interface` rather than `Program`: it accepts exactly the two real token program ids, so a",
+            "caller cannot substitute a program of their own shaping."
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
       "name": "executeTransfer",
       "docs": [
-        "Move lamports out of the vault. **The only instruction that can move value**, and it",
-        "requires the current owner.",
+        "Move lamports out of the vault's `sol` PDA. One of the three instructions that can move",
+        "value, and it requires the current owner.",
         "",
         "Deliberately not reachable by the recovery key, the pause authority, the abort authority or",
         "the resume quorum. That is the confinement property stated in this module's header, and the",
-        "reason a recovery rotates `owner` rather than acting on the owner's behalf."
+        "reason a recovery rotates `owner` rather than acting on the owner's behalf.",
+        "",
+        "Pays from `vault_sol`, never from the state account: `sweep_state_lamports` is the only path",
+        "that touches the latter, and only above its rent floor."
       ],
       "discriminator": [
         233,
@@ -455,6 +558,65 @@ export type NihiliumRecoveryVault = {
           "type": "u8"
         }
       ]
+    },
+    {
+      "name": "sweepStateLamports",
+      "docs": [
+        "Sweep stranded lamports out of the vault's *state* account. The third instruction that can",
+        "move value, gated on the current owner on exactly the same terms as the other two.",
+        "",
+        "**Why this exists.** `execute_transfer` pays from the `sol` PDA, and that is where a SOL",
+        "deposit belongs. Lamports sent to the vault address instead are credited to the account",
+        "holding the `Vault` struct, which this program owns rather than the system program: no",
+        "transfer signed by anyone can reach them, and until now nothing here read them either. They",
+        "were unrecoverable. `execute_token_transfer` closed the token half of that stuck-value",
+        "finding and this closes the lamport half.",
+        "",
+        "**Everything above the rent floor, and only that.** The state account *is* the vault's",
+        "state, so it must stay rent-exempt or the vault's own data becomes the thing that gets",
+        "reclaimed. The sweep therefore moves `lamports - Rent::minimum_balance(data_len)` and leaves",
+        "the floor standing. The floor comes from the rent sysvar rather than a constant: it depends",
+        "on the account's byte size and the cluster's rate, and hardcoding either would be wrong on",
+        "another cluster or after a rate change. There is no amount argument because a partial sweep",
+        "of stray dust has no use — anything the owner means to spend deliberately should be funded",
+        "through `vault_sol` and sent by `execute_transfer`.",
+        "",
+        "**No CPI.** A program may reduce the lamports of an account it owns — the same mechanism",
+        "Anchor's own `close` relies on — so the state account is debited and the destination",
+        "credited directly, with no system program involvement.",
+        "",
+        "**The destination has to be rent-exempt already.** The runtime rejects any transaction that",
+        "leaves an account it credited below the rent-exempt minimum, so sweeping a small amount into",
+        "a brand-new wallet fails with \"insufficient funds for rent\" rather than with one of this",
+        "program's errors. `execute_transfer` leaves the same rule to the runtime for the same",
+        "reason — re-checking it here would only duplicate a cluster-wide invariant — but a sweep's",
+        "dust is small by definition, so a caller sweeping to a fresh address funds it first."
+      ],
+      "discriminator": [
+        21,
+        14,
+        191,
+        108,
+        237,
+        118,
+        164,
+        37
+      ],
+      "accounts": [
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "signer": true
+        },
+        {
+          "name": "destination",
+          "writable": true
+        }
+      ],
+      "args": []
     }
   ],
   "accounts": [
@@ -753,6 +915,51 @@ export type NihiliumRecoveryVault = {
       "code": 6034,
       "name": "recoveryOwnerHoldsVetoRole",
       "msg": "the recovery owner cannot also hold a veto role"
+    },
+    {
+      "code": 6035,
+      "name": "zeroTokenAmount",
+      "msg": "a token withdrawal of zero moves nothing"
+    },
+    {
+      "code": 6036,
+      "name": "insufficientTokenBalance",
+      "msg": "the vault's token account does not hold that many tokens"
+    },
+    {
+      "code": 6037,
+      "name": "tokenMintMismatch",
+      "msg": "the token account and the mint do not match"
+    },
+    {
+      "code": 6038,
+      "name": "tokenAccountNotOwnedByVault",
+      "msg": "that token account is not owned by this vault"
+    },
+    {
+      "code": 6039,
+      "name": "tokenProgramMismatch",
+      "msg": "the token accounts and the mint are not all under the named token program"
+    },
+    {
+      "code": 6040,
+      "name": "sameTokenAccount",
+      "msg": "source and destination are the same token account"
+    },
+    {
+      "code": 6041,
+      "name": "destinationIsVault",
+      "msg": "the destination token account belongs to this vault, so nothing would leave it"
+    },
+    {
+      "code": 6042,
+      "name": "nothingToSweep",
+      "msg": "nothing sits above the vault state account's rent-exempt minimum, so there is nothing to sweep"
+    },
+    {
+      "code": 6043,
+      "name": "sweepDestinationIsVault",
+      "msg": "the destination is the vault state account itself, so nothing would leave it"
     }
   ],
   "types": [
@@ -1122,7 +1329,10 @@ export type NihiliumRecoveryVault = {
           {
             "name": "solBump",
             "docs": [
-              "Bump for the lamport-holding PDA, so `execute_transfer` can sign for it."
+              "Bump for the `sol` PDA, so `execute_transfer` and `execute_token_transfer` can both sign for",
+              "it. The layout is unchanged by token support: token accounts ride on this same PDA rather",
+              "than gaining one of their own, which is what keeps the account layout the SDK decoders",
+              "mirror exactly as it was."
             ],
             "type": "u8"
           }

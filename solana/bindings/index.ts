@@ -102,7 +102,15 @@ export const recoveryVaultProgramIds: Record<string, string> = {
     //
     // A program id here says nothing about what is deployed at it -- see deployments/README.md.
     // Check the binary's cluster tag matches the cluster you are talking to before trusting one.
-    devnet: "DaLebS3k5gD1k42uGU6LPnSP9qTNwYxaKqLQBb7BqgkG",
+    //
+    // This id is the SPL-token-capable build (0.8.0). It is a **new id, not an upgrade**: the
+    // lamports-only 0.7.2 program stays live at
+    // DaLebS3k5gD1k42uGU6LPnSP9qTNwYxaKqLQBb7BqgkG and cannot be turned into this code, because a
+    // program id is a keypair rather than a function of the source. `crate::ID` is an input to every
+    // registration, intent and resume digest, so signatures minted for the old program can never be
+    // replayed against this one. This entry is only true once the new binary is actually deployed --
+    // see deployments/devnet.json for which of the two is recorded as deployed.
+    devnet: "G6fjmpEyDTDSQNW3zmVdgV51yuEEh2Gdf2AUBoZBJh4K",
     // "mainnet-beta": not deployed. It must be immutable (upgrade authority None) before it is.
 };
 
@@ -128,7 +136,51 @@ export function vaultAddress(
     );
 }
 
-/** The system-owned account that actually holds the vault's lamports. */
+/** The system-owned account that holds the vault's lamports and owns its token accounts. */
 export function vaultSolAddress(programId: PublicKey, vault: PublicKey): [PublicKey, number] {
     return PublicKey.findProgramAddressSync([SOL_SEED, vault.toBuffer()], programId);
+}
+
+/** The classic SPL Token program, `TokenkegQ...`. */
+export const TOKEN_PROGRAM_ID = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
+
+/** The Token-2022 program, `TokenzQdBNbL...`. The program accepts either, never a third. */
+export const TOKEN_2022_PROGRAM_ID = new PublicKey("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb");
+
+/** The associated-token-account program, which derives the vault's token accounts. */
+export const ASSOCIATED_TOKEN_PROGRAM_ID = new PublicKey(
+    "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+);
+
+/**
+ * The token account a given mint lands in for this vault.
+ *
+ * A vault never needs an instruction to receive tokens: this address is derivable by anyone, and a
+ * token account owned by it costs the creator rent, not the vault. The owner is the vault's `sol`
+ * PDA -- the same account `execute_transfer` signs from and the same one that holds the lamports --
+ * so a recovery rotates `owner` without any token holding being re-pointed.
+ *
+ * **`allowOwnerOffCurve` is not optional here.** An associated token account is derived from its
+ * owner's address, and a program-derived address is deliberately never on the ed25519 curve, so the
+ * ordinary `getAssociatedTokenAddress` helper throws unless it is told to allow exactly this. A
+ * caller that reaches for that helper and leaves the flag out gets an error, not a wrong address --
+ * which is the good outcome, since a token account derived from the curve-checked form is simply a
+ * different account.
+ *
+ * Pass the token program the mint actually belongs to. The two programs are not interchangeable:
+ * `execute_token_transfer` refuses a source account, destination account and mint that do not all
+ * sit under the one it is named.
+ */
+export function vaultTokenAddress(
+    programId: PublicKey,
+    vault: PublicKey,
+    mint: PublicKey,
+    tokenProgram: PublicKey,
+): PublicKey {
+    const [owner] = vaultSolAddress(programId, vault);
+    const [ata] = PublicKey.findProgramAddressSync(
+        [owner.toBuffer(), tokenProgram.toBuffer(), mint.toBuffer()],
+        ASSOCIATED_TOKEN_PROGRAM_ID,
+    );
+    return ata;
 }
