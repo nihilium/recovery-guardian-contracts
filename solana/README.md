@@ -4,13 +4,21 @@ The Anchor implementation of the recovery guardian for
 [nihilium-recovery-sdk](https://github.com/nihilium/recovery-sdk). See the
 [repo root](../README.md) for how this fits alongside other chains.
 
-**Status: the lamports-only build is deployed on devnet; the SPL-token build has a new id and is
-not deployed yet.** `nihilium-recovery-vault` 0.7.2 passes an end-to-end suite on a local validator
-and a live smoke test against
-[`DaLebS3k5gD1k42uGU6LPnSP9qTNwYxaKqLQBb7BqgkG`](https://explorer.solana.com/address/DaLebS3k5gD1k42uGU6LPnSP9qTNwYxaKqLQBb7BqgkG?cluster=devnet)
-on devnet — see [`deployments/`](deployments/). Token support arrived in 0.8.0 under a **new program
-id**, `G6fjmpEyDTDSQNW3zmVdgV51yuEEh2Gdf2AUBoZBJh4K`, rather than as an upgrade of that deployment;
-see [Why token support is a new program id](#why-token-support-is-a-new-program-id). The Squads
+**Status: both programs are deployed on devnet (2026-12-03).** `nihilium-recovery-vault` 0.8.0 runs at
+[`G6fjmpEyDTDSQNW3zmVdgV51yuEEh2Gdf2AUBoZBJh4K`](https://explorer.solana.com/address/G6fjmpEyDTDSQNW3zmVdgV51yuEEh2Gdf2AUBoZBJh4K?cluster=devnet)
+and passes the live smoke test; `nihilium-recovery-guardian` runs at
+[`6ekzwBXcK2raT935BLLc7HidWFuYdZNDA9Uf8dYAjR43`](https://explorer.solana.com/address/6ekzwBXcK2raT935BLLc7HidWFuYdZNDA9Uf8dYAjR43?cluster=devnet)
+and passes the SDK's end-to-end runs on devnet, including a Squads recovery. See
+[`deployments/`](deployments/). Token support arrived in 0.8.0 under a **new program id** rather
+than as an upgrade; the lamports-only 0.7.2 stays live at `DaLebS3k…qkG`. See
+[Why token support is a new program id](#why-token-support-is-a-new-program-id).
+
+**Devnet only takes SBPF v3.** Devnet (Agave 4.5) refuses to deploy v0, v1 and v2 binaries, so the
+deployed builds are `--arch v3` (`anchor build --no-idl -p <program> -- --tools-version v1.53
+--no-default-features --features devnet --arch v3`). The local test validator (Agave 2.3.13) cannot
+load v3, so the local suites run the default v0 build of the same source, and the Solana CLI 2.3.13
+cannot parse a v3 ELF, so the buffers were written with a small web3.js uploader. A newer Agave
+(≥ 4) would close both gaps. The Squads
 guard is not written yet.
 
 ## Recovery on Solana has to be set up in advance, and cannot be retrofitted
@@ -55,10 +63,10 @@ implementation and the oracle mean the same thing.
 | [`crates/gradual-veto/`](crates/gradual-veto/) | The §6.3 state machine, ported from `evm/src/GradualVeto.sol`. Pure Rust, **no Solana dependency** — addresses are `[u8; 32]` and the clock arrives as an `i64`, so it is auditable and testable on its own. |
 | [`crates/nihilium-recovery-common/`](crates/nihilium-recovery-common/) | What a signature commits to (`digest.rs`), the cluster domain separator (`cluster.rs`), and ed25519 instruction introspection (`verify.rs`). Shared, so two programs never carry two copies of one security primitive. |
 | [`bindings/`](bindings/) | The only surface the SDK may import: PDA derivations, state ordinals, and the client half of the digests and the ed25519 packer. |
-| [`tests/`](tests/) | End-to-end against a local validator, including the confinement property and the ed25519 attacks. |
+| [`programs/nihilium-recovery-guardian/`](programs/nihilium-recovery-guardian/) | The counterfactual guardian: a PDA, `["guardian", config_hash]`, that a smart wallet (Squads, Swig) registers as an authority before anything exists on chain. See [The counterfactual guardian](#the-counterfactual-guardian). |
+| [`tests/`](tests/) | End-to-end against a local validator, including the confinement property and the ed25519 attacks, and the guardian against the mainnet Squads v4 and Swig binaries. |
 
-Not yet written: `nihilium-recovery-squads` (a guard over an external Squads smart account), the
-deploy script, and the generated IDL address book.
+Not yet written: the deploy script and the generated IDL address book.
 
 ```bash
 npm run test:veto      # the veto port and digests: no validator needed, runs in milliseconds
@@ -100,6 +108,62 @@ Anchor not to start its own:
 solana-test-validator --ledger /tmp/nihilium-test-ledger --gossip-port 8010 --reset &
 anchor test --skip-build --skip-local-validator
 ```
+
+## The counterfactual guardian
+
+The vault protects assets that move into it. **The guardian protects a smart wallet in place**: a
+Squads multisig or a Swig wallet records the guardian's address as an authority (a member, a role),
+and a recovery has that address sign the wallet's own instructions to hand it over. The Solana
+counterpart of `evm/src/RecoveryGuardian.sol`, and a different construction from the vault, so a
+separate program (`nihilium-recovery-guardian`, program id `6ekzwBXc…AjR43`, deployed on devnet).
+
+- **An address before an account.** The guardian is the PDA `["guardian", config_hash]`, where
+  `config_hash` (`crates/nihilium-recovery-common/src/guardian.rs`) commits to the wallet, the
+  recovery key, the pause and abort authorities, the resume quorum, the timelock, the pause ceiling
+  and a salt. The wallet registers it at setup; nothing is created until a recovery starts.
+- **`deploy` is permissionless and idempotent.** Anyone with the revealed config creates the
+  account; a second `deploy` changes nothing, and a PDA someone pre-funded still deploys. The config
+  is stored (a transaction is 1232 bytes, too small to carry it on every call), with the bound wallet
+  at offset 8 so `getProgramAccounts` finds a wallet's guardians for a pause holder who has no seal.
+- **The intent is a list of inner instructions**, compiled against `remaining_accounts`; the
+  recovery key's detached ed25519 signature binds the resolved form (keys, not positions). After the
+  timelock and the veto, `execute` marks the guardian spent and runs them with `invoke_signed`.
+- **Only two signers.** An inner instruction may name the guardian and the fee payer (`PAYER_INDEX`)
+  as signers, nothing else. The payer is a role, not a key, because a relayer submits; the signed
+  `max_payer_lamports` caps what the instructions may take from it. Squads needs a funded, system-
+  owned `rent_payer`, which the guardian account is not.
+- **No outcome checks, unlike EVM.** A failed CPI cannot be caught on Solana: it aborts the whole
+  transaction, `spent` included, so GUARDIAN-1 has no counterpart. Hashing whole accounts after the
+  calls would instead let anyone holding an old key block recovery forever by changing one byte (a
+  Squads `transaction_index`).
+- **This is not the vault's confinement.** The vault never lets the recovery key cause a CPI. The
+  guardian exists to: it signs only what the recovery key signed, only after the timelock, only if no
+  veto holder objected, only once, and only with the power the wallet itself granted the PDA. It may
+  not call its own program.
+- **The same safety rules as everywhere else:** an abort spends the nonce, a matured attempt can be
+  superseded, a resume endorsement is bound to one `attempt_seq`, the recovery key may hold no veto
+  role, and the ed25519 introspection refuses cross-instruction references.
+
+**Squads v4, member mode.** The guardian is a member with every permission; recovery is one
+`execute` of `config_transaction_create` (add the new owner, remove the others), `proposal_create`,
+`proposal_approve` and `config_transaction_execute`. It needs threshold 1 and no time lock, and it
+works on existing multisigs, which matters because an autonomous multisig can never become
+controlled. Proven on the mainnet Squads v4 binary in `tests/guardian.ts`.
+
+**Swig** is written (the guardian holds an Ed25519 role that may manage authorities) but **not yet
+proven**: mainnet Swig is built for SBPFv3, which the Agave 2.3 test validator cannot load, so its
+case skips visibly until the suite runs under Agave ≥ 4.
+
+```bash
+scripts/fetch-test-programs.sh     # dumps Squads v4 (+ its ProgramConfig) and Swig from mainnet
+scripts/test-validator.sh &        # validator with the vault, guardian, Squads and Swig loaded
+anchor test --skip-build --skip-local-validator
+WRITE_GUARDIAN_VECTORS=true cargo test -p nihilium-recovery-guardian --test vectors   # regenerate the vectors the TS is pinned to
+```
+
+**Upgrade authority.** Like the vault, devnet keeps an upgrade authority for iteration. Whoever holds
+it could replace the program that signs for every wallet's guardian, so before mainnet the guardian
+program must be deployed `--final` (or its authority set to none).
 
 ## The two instructions that carry the design
 
@@ -186,8 +250,8 @@ vault on it exactly as they were.
 registration, intent and resume digests, so nothing signed for one id verifies against the other. A
 recovery key bound to the lamports-only program can authorise nothing on the token-capable one.
 
-`deployments/` records which id is actually deployed. Until a record names the new one,
-`recoveryVaultProgramIds.devnet` in `bindings/` is ahead of the chain.
+`deployments/` records which id is actually deployed: `devnet.json` is 0.8.0 at the new id, and
+`devnet-vault-0.7.2.json` the lamports-only program that stays live at the old one.
 
 ## Detached signatures, and the attack they invite
 

@@ -1,12 +1,15 @@
 {
   "cluster": "devnet",
+  "program": "nihilium-recovery-vault",
+  "version": "0.8.0",
+  "programId": "G6fjmpEyDTDSQNW3zmVdgV51yuEEh2Gdf2AUBoZBJh4K",
+  "programDataAddress": "F9wbAcF3ScVfGxQ2HmCXTUpXm383Lya5qU79AewcVVGJ",
+  "deployedAtSlot": 529011680,
+  "deploySignature": "4kWLRkyHECL41BQz5GykdbDkTA9KLxM7prEr1vc4XMNdNQiZMr5YawoRbc1g7AzkyUoW6S6kUGXCfMygvwS4YYmH",
+  "dataLength": 460000,
+  "binaryLength": 337944,
+  "binarySha256": "8fa5f874b9ab68865fb064e3db60ed1f89c84ed95e461582a6f2b8a386358f2b",
   "clusterTag": "nihilium-cluster:devnet",
-  "programId": "DaLebS3k5gD1k42uGU6LPnSP9qTNwYxaKqLQBb7BqgkG",
-  "programDataAddress": "FLXPVWxPydQ9NwFi1kjAwunGfzU5nFbfmE5VTChMbua6",
-  "deployedAtSlot": 501813912,
-  "deploySignature": "4hJr8oEsK31E7TLQN1MeE4JEpQPiso89TpWrDXN2q5oWpfvJe8jDNKLfH5AdWcqmPVtMoG5Pio4aR1QS1Ysc24Kv",
-  "dataLength": 349736,
-  "binarySha256": "1442ff2d0163b17c713291cbbbd90d18f213fdbbd408fb30d5fa749b904c738b",
   "upgradeAuthority": "7hn12mi6F3TFiy6JQZw3DpB1mhDAdNE5y7Aufu3px9a7",
   "immutable": false,
   "buildFeatures": [
@@ -14,6 +17,7 @@
   ],
   "anchorVersion": "0.31.1",
   "platformTools": "v1.53",
-  "version": "0.7.2",
-  "note": "Program account extended to 349736 bytes to leave headroom for upgrades; the binary itself is smaller. Solana refuses an extension under 10240 bytes, so an upgrade that grows the program at all needs one planned in advance."
+  "sbpfVersion": "v3",
+  "buildCommand": "anchor build --no-idl -p <program> -- --tools-version v1.53 --no-default-features --features devnet --arch v3",
+  "note": "Built for SBPF v3: devnet (Agave 4.5) refuses to deploy v0, v1 and v2 binaries. The local test validator (Agave 2.3.13) cannot load v3, so the local suites run the v0 build of the same source; this binary is checked by the devnet end-to-end runs. dataLength is the account size, with headroom over binaryLength for upgrades."
 }

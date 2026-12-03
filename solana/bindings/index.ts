@@ -61,6 +61,62 @@ export {
     registerArgs,
 } from "./args";
 export type { IntentArg, VetoConfigArg } from "./args";
+export { guardianDeployArgs, guardianExecuteArgs, guardianInitiateArgs, guardianResumeArgs } from "./args";
+export type { GuardianConfigArg, GuardianIntentArg } from "./args";
+
+export {
+    GUARDIAN_SEED,
+    MAX_GUARDIAN_INSTRUCTIONS,
+    META_SIGNER,
+    META_WRITABLE,
+    PAYER,
+    PAYER_INDEX,
+    compileGuardianIntent,
+    describeSolanaGuardian,
+    guardianAddress,
+    guardianConfigHash,
+    guardianIntentDigest,
+    guardianResumeDigest,
+    resolveGuardianIntent,
+    solanaGuardianConfigFromJson,
+    solanaGuardianConfigToJson,
+    verifySolanaGuardian,
+} from "./guardian";
+export type {
+    CompiledGuardianIntent,
+    CompiledInstruction,
+    CompiledMeta,
+    GuardianInstructionInput,
+    GuardianIntentFields,
+    GuardianRemainingAccount,
+    Payer,
+    ResolvedInstruction,
+    ResolvedMeta,
+    SolanaGuardianConfig,
+    SolanaGuardianConfigJson,
+    SolanaGuardianDescription,
+} from "./guardian";
+
+import guardianIdlJson from "./guardian.idl.generated.json";
+import type { NihiliumRecoveryGuardian } from "./guardian.idl.generated.js";
+
+/**
+ * The counterfactual guardian program's IDL (`nihilium-recovery-guardian`). Separate from the
+ * vault's: a guardian is a different construction (an authority a smart wallet registers), not a
+ * vault holding assets.
+ */
+export const recoveryGuardianIdl = guardianIdlJson as NihiliumRecoveryGuardian;
+export type { NihiliumRecoveryGuardian };
+
+/**
+ * Where the guardian program is deployed, as recorded under `deployments/`: an id here is a claim
+ * about a chain. Localnet deploys per run from `target/deploy`, at `recoveryGuardianIdl.address`.
+ */
+export const recoveryGuardianProgramIds: Record<string, string> = {
+    // deployments/devnet-guardian.json: deployed 2026-12-03, slot 529011675, SBPF v3, upgradeable.
+    devnet: "6ekzwBXcK2raT935BLLc7HidWFuYdZNDA9Uf8dYAjR43",
+    // "mainnet-beta": not deployed. It must be immutable (upgrade authority None) before it is.
+};
 
 /**
  * `gradual_veto::State` ordinals, as stored on-chain.
@@ -108,8 +164,8 @@ export const recoveryVaultProgramIds: Record<string, string> = {
     // DaLebS3k5gD1k42uGU6LPnSP9qTNwYxaKqLQBb7BqgkG and cannot be turned into this code, because a
     // program id is a keypair rather than a function of the source. `crate::ID` is an input to every
     // registration, intent and resume digest, so signatures minted for the old program can never be
-    // replayed against this one. This entry is only true once the new binary is actually deployed --
-    // see deployments/devnet.json for which of the two is recorded as deployed.
+    // replayed against this one. Deployed 2026-12-03 (deployments/devnet.json, slot 529011680, SBPF v3);
+    // the 0.7.2 record is deployments/devnet-vault-0.7.2.json.
     devnet: "G6fjmpEyDTDSQNW3zmVdgV51yuEEh2Gdf2AUBoZBJh4K",
     // "mainnet-beta": not deployed. It must be immutable (upgrade authority None) before it is.
 };

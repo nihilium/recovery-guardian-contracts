@@ -1,0 +1,31 @@
+[package]
+name = "nihilium-recovery-guardian"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Counterfactual, graduated-veto recovery guardian for Solana smart wallets (Squads, Swig)."
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "nihilium_recovery_guardian"
+
+[features]
+default = ["localnet"]
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+idl-build = ["anchor-lang/idl-build", "nihilium-recovery-common/idl-build"]
+localnet = ["nihilium-recovery-common/localnet"]
+devnet = ["nihilium-recovery-common/devnet"]
+mainnet = ["nihilium-recovery-common/mainnet"]
+
+[dependencies]
+# `init-if-needed` makes `deploy` idempotent, as `GuardianFactory.deploy` is: anyone may create a
+# guardian from its revealed config, and a second `deploy` of the same config must not fail.
+anchor-lang = { version = "0.31.1", features = ["init-if-needed"] }
+gradual-veto = { path = "../../crates/gradual-veto" }
+nihilium-recovery-common = { path = "../../crates/nihilium-recovery-common", default-features = false }
+
+[dev-dependencies]
+serde_json = "1"

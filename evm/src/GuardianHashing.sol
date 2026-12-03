@@ -86,7 +86,7 @@ library GuardianHashing {
     }
 
     string internal constant NAME = "NihiliumRecoveryGuardian";
-    string internal constant VERSION = "2.0.0";
+    string internal constant VERSION = "3.0.0";
 
     bytes32 internal constant CONFIG_TYPEHASH = keccak256(
         "GuardianConfig(address account,address recoveryOwner,address pauseAuthority,address abortAuthority,address[] resumeMembers,uint8 resumeThreshold,uint64 timelockSeconds,uint64 pauseCeilingSeconds,bytes32 salt)"

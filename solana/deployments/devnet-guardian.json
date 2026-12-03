@@ -1,0 +1,23 @@
+{
+  "cluster": "devnet",
+  "program": "nihilium-recovery-guardian",
+  "version": "0.1.0",
+  "programId": "6ekzwBXcK2raT935BLLc7HidWFuYdZNDA9Uf8dYAjR43",
+  "programDataAddress": "B9APYyKHLQNZG6CuSokSHBwgCjxZEEX76stdGDsdwVoW",
+  "deployedAtSlot": 529011675,
+  "deploySignature": "2wkUnBgUGx1cgk2e1XJEiqgsyHiN3sZZkAuuNQi7B6CLd4SHHAxXeyUjajXZh3VWfb32vMGS8WLmLCexpCJoTNw",
+  "dataLength": 400000,
+  "binaryLength": 293168,
+  "binarySha256": "1e7fdb0f7342802caf146a6cdd0ab459b54a8efb5c1eb92d1846e94e1c819c01",
+  "clusterTag": "nihilium-cluster:devnet",
+  "upgradeAuthority": "7hn12mi6F3TFiy6JQZw3DpB1mhDAdNE5y7Aufu3px9a7",
+  "immutable": false,
+  "buildFeatures": [
+    "devnet"
+  ],
+  "anchorVersion": "0.31.1",
+  "platformTools": "v1.53",
+  "sbpfVersion": "v3",
+  "buildCommand": "anchor build --no-idl -p <program> -- --tools-version v1.53 --no-default-features --features devnet --arch v3",
+  "note": "Built for SBPF v3: devnet (Agave 4.5) refuses to deploy v0, v1 and v2 binaries. The local test validator (Agave 2.3.13) cannot load v3, so the local suites run the v0 build of the same source; this binary is checked by the devnet end-to-end runs. dataLength is the account size, with headroom over binaryLength for upgrades."
+}

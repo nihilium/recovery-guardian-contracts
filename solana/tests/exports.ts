@@ -46,4 +46,34 @@ describe("package exports", () => {
     it("agrees with the address book about the deployed program", () => {
         expect(bindings.recoveryVaultProgramIds.devnet).to.equal(bindings.recoveryVaultIdl.address);
     });
+
+    describe("the counterfactual guardian", () => {
+        it("hands out the derivation, the digests, the compiler and the IDL", () => {
+            for (const name of [
+                "recoveryGuardianIdl", "recoveryGuardianProgramIds",
+                "GUARDIAN_SEED", "PAYER", "PAYER_INDEX", "META_SIGNER", "META_WRITABLE",
+                "MAX_GUARDIAN_INSTRUCTIONS",
+                "guardianConfigHash", "guardianAddress", "guardianIntentDigest", "guardianResumeDigest",
+                "compileGuardianIntent", "resolveGuardianIntent",
+                "describeSolanaGuardian", "verifySolanaGuardian",
+                "solanaGuardianConfigToJson", "solanaGuardianConfigFromJson",
+                "guardianDeployArgs", "guardianInitiateArgs", "guardianExecuteArgs", "guardianResumeArgs",
+            ]) {
+                expect(bindings, name).to.have.property(name);
+            }
+        });
+
+        it("exports its IDL as a value, with every instruction", () => {
+            expect(bindings.recoveryGuardianIdl.instructions.map((i) => i.name)).to.include.members([
+                "deploy", "initiate", "pause", "resume", "abort", "execute", "projected_state",
+            ]);
+        });
+
+        it("lists only deployments the address book can vouch for", () => {
+            // Each entry is a recorded deployment (deployments/devnet-guardian.json) of this IDL.
+            for (const id of Object.values(bindings.recoveryGuardianProgramIds)) {
+                expect(id).to.equal(bindings.recoveryGuardianIdl.address);
+            }
+        });
+    });
 });

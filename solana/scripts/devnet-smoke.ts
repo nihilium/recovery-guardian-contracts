@@ -19,11 +19,12 @@ import {
 import { readFileSync } from "node:fs";
 import { signAll } from "../bindings/ed25519";
 import { digestsFor, vetoFingerprint, VetoConfig, Intent } from "../bindings/digest";
-import { vaultAddress, vaultSolAddress } from "../bindings/index";
+import { recoveryVaultProgramIds, vaultAddress, vaultSolAddress } from "../bindings/index";
 
 const CLUSTER = "devnet" as const;
 const RPC = "https://api.devnet.solana.com";
-const PROGRAM_ID = new PublicKey("DaLebS3k5gD1k42uGU6LPnSP9qTNwYxaKqLQBb7BqgkG");
+// The address book's devnet entry, which deployments/devnet.json records.
+const PROGRAM_ID = new PublicKey(recoveryVaultProgramIds.devnet!);
 
 function deployerKeypair(): Keypair {
     const line = readFileSync(`${__dirname}/../.env`, "utf8")

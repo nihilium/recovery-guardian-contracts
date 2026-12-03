@@ -39,20 +39,29 @@ room to grow. `dataLength` in each record is the *account* size, not the binary'
 
 | Cluster | Program id | Immutable |
 |---|---|---|
-| devnet | `DaLebS3k5gD1k42uGU6LPnSP9qTNwYxaKqLQBb7BqgkG` | no — upgrade authority retained for iteration |
+| devnet | vault 0.8.0 `G6fjmpEyDTDSQNW3zmVdgV51yuEEh2Gdf2AUBoZBJh4K` ([`devnet.json`](devnet.json)) | no — upgrade authority retained for iteration |
+| devnet | guardian 0.1.0 `6ekzwBXcK2raT935BLLc7HidWFuYdZNDA9Uf8dYAjR43` ([`devnet-guardian.json`](devnet-guardian.json)) | no — upgrade authority retained for iteration |
+| devnet | vault 0.7.2 `DaLebS3k5gD1k42uGU6LPnSP9qTNwYxaKqLQBb7BqgkG` ([`devnet-vault-0.7.2.json`](devnet-vault-0.7.2.json)), lamports only, superseded | no |
 | mainnet-beta | not deployed | — |
 
-### Built, not deployed
+### Why vault 0.8.0 has a new id
 
-`G6fjmpEyDTDSQNW3zmVdgV51yuEEh2Gdf2AUBoZBJh4K` is the 0.8.0 SPL-token build, and it has a new id
-rather than an upgrade lineage. Two independent reasons: the binary is 363,248 bytes against the
-349,736-byte account the devnet row above was sized to, so it would not have fitted without an
+`G6fjmpEyDTDSQNW3zmVdgV51yuEEh2Gdf2AUBoZBJh4K` is the 0.8.0 SPL-token build, with a new id rather
+than an upgrade lineage. Two independent reasons: the v0 binary is 363,248 bytes against the
+349,736-byte account 0.7.2 was sized to, so it would not have fitted without an
 `solana program extend` planned in advance; and a program id is a keypair, not a function of the
 source, so the running program cannot become that code at all.
 
-No record here names it, deliberately — an id in this directory is a claim about a chain, and that
-claim is not true yet. `bindings/index.ts` lists it under `recoveryVaultProgramIds.devnet`, so the
-address book runs one build ahead of the chain until this is deployed and recorded.
+### SBPF v3, and what was tested where
+
+Devnet (Agave 4.5) refuses to deploy SBPF v0, v1 and v2 binaries ("Detected sbpf_version required by
+the executable which are not enabled"), so both 2026-12-03 deployments are `--arch v3` builds, which
+is why `binaryLength` differs from the local v0 build. The local test validator (Agave 2.3.13) cannot
+load v3, so the anchor suites run the v0 build of the same source; the v3 binaries were checked live:
+the vault by `scripts/devnet-smoke.ts`, the guardian by the SDK's devnet end-to-end runs (full
+lifecycle, and a Squads multisig recovery). Solana CLI 2.3.13 cannot parse a v3 ELF either, so the
+buffers were written with a small web3.js uploader and compared byte for byte with the file before
+deploying; `solana program dump` matches `binarySha256`.
 
 ### Cluster tags are not interchangeable
 

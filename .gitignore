@@ -19,3 +19,5 @@ dist/
 !.env.example
 
 .DS_Store
+# Third-party programs the guardian suite dumps from mainnet (solana/scripts/fetch-test-programs.sh).
+solana/tests/fixtures/programs/

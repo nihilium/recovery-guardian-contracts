@@ -7,6 +7,8 @@
 
 pub mod cluster;
 pub mod digest;
+pub mod guardian;
+pub mod quorum;
 pub mod verify;
 
 pub use cluster::CLUSTER_TAG;

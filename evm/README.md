@@ -64,15 +64,15 @@ delegates to) the fixed version.
 
 ## Deployments
 
-**Ethereum Sepolia runs the current versions**, deployed 2026-11-30 (guardian 2026-12-01) and Etherscan-verified; see
+**Ethereum Sepolia runs the current versions**, deployed 2026-11-30 (guardian 3.0.0 2026-12-03) and Etherscan-verified; see
 [`deployments/README.md`](deployments/README.md).
 
 | Contract | Sepolia (11155111) |
 |---|---|
 | RecoveryModule 5.0.0 | `0xb9cad1EE970794F6aB70D0eD508166B54eaE1681` |
 | Eip7702RecoveryAccount 3.0.0 | `0x1A6dEB8FF423858ed6D75df501D1494C909Ff2dE` |
-| GuardianFactory 2.0.0 | `0xd4Ce5759D399149ecE820Dd324A04b7F66A30cC7` |
-| RecoveryGuardian 2.0.0 (implementation) | `0xA69A7EB41aef9898cB91254266da4c8CF42CB21E` |
+| GuardianFactory 3.0.0 | `0x3b5976204D93b83B9C3F8f0C0498c143c74407bf` |
+| RecoveryGuardian 3.0.0 (implementation) | `0xD66B40D6D3eBC2A31f2A4da39c7941feB1d85e71` |
 
 **Arbitrum Sepolia still runs RecoveryModule 4.0.0 and Eip7702RecoveryAccount 2.0.0**
 (`0xCB129Ff4…1Ab0`, `0xE64f4F85…eD6f`), with the issues above — SDK-1 breaks resume through the SDK.
@@ -117,7 +117,7 @@ powers the whole design rests on.
 
 ## Counterfactual recovery guardian
 
-`GuardianFactory` and `RecoveryGuardian` (1.0.0) turn recovery setup into **an address and nothing
+`GuardianFactory` and `RecoveryGuardian` (3.0.0) turn recovery setup into **an address and nothing
 else**. A guardian's address commits, through one hash, to the account it is for, the recovery
 owner, the pause and abort authorities, the resume quorum, the timelock and the pause ceiling:
 
@@ -149,6 +149,23 @@ pause and abort holders can act without ever having seen the seal.
 - **`account` may be zero (unbound)**, for a wallet whose own address commits to its guardian list —
   binding would make the two addresses depend on each other.
 - Non-upgradeable ERC-1167 clones; the implementation refuses to act as a guardian itself.
+- **ERC-7579 executor hooks (3.0.0).** `onInstall` / `onUninstall` are no-ops and `isModuleType(2)`
+  is true, so Kernel, Nexus and Safe7579 accounts can install a guardian as an executor; 2.0.0 is
+  refused by their `installModule`. The hooks record nothing (authority is the config hash every
+  entry point checks), so anyone calling them changes nothing. A 7579 account calls `onInstall` while
+  installing, so **the guardian must be deployed first** there; a plain Safe still enables it by
+  address with nothing deployed. The implementation refuses the hooks (`NotAClone`), so installing it
+  by mistake fails at install time.
+
+**Kernel: re-key the root validator, never `changeRootValidator`.** On a ZeroDev Kernel 3.1 account
+the recovery `execute`s, through `executeFromExecutor` in batch mode, `onUninstall("")` then
+`onInstall(newOwner)` on the root ECDSA validator, and checks `ecdsaValidatorStorage(account)`.
+`changeRootValidator` to the validator that is already root returns successfully and changes
+nothing; Kernel does not re-run an installed validator's `onInstall`. Both are pinned against the
+real Kernel 3.1 factory and validator on a Sepolia fork:
+`KERNEL_FORK_RPC_URL=<rpc> FOUNDRY_PROFILE=integration forge test --match-contract RecoveryGuardianKernelFork`.
+`integration/RecoveryGuardian.integration.t.sol` runs the executor path on ModuleKit's Default,
+Safe7579, Kernel and Nexus accounts (`npm run test:accounts`).
 
 The derivation is pinned three ways: `test/RecoveryGuardian.t.sol` re-derives it from the type
 string, the factory's `hashConfig`/`cloneArgs`/`initCodeHash`/`predict`/`intentDigest` views expose

@@ -1006,6 +1006,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "nihilium-recovery-guardian"
+version = "0.1.0"
+dependencies = [
+ "anchor-lang",
+ "gradual-veto",
+ "nihilium-recovery-common",
+ "serde_json",
+]
+
+[[package]]
 name = "nihilium-recovery-vault"
 version = "0.8.0"
 dependencies = [

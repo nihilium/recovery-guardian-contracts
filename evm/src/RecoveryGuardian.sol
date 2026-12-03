@@ -264,6 +264,40 @@ contract RecoveryGuardian {
     }
 
     // ---------------------------------------------------------------------------------------
+    // ERC-7579 executor hooks
+    // ---------------------------------------------------------------------------------------
+
+    /// @notice ERC-7579 module type id of an executor.
+    uint256 internal constant MODULE_TYPE_EXECUTOR = 2;
+
+    /// @notice Lets an ERC-7579 account (Kernel, Nexus, Safe7579) install the guardian as an
+    ///         executor, so its calls can use `executeFromExecutor`.
+    /// @dev    A no-op, and open to anyone, on purpose. The guardian keeps nothing per account: its
+    ///         authority is the config hash every entry point checks, and `config.account` is
+    ///         already fixed in that hash. An install records nothing here, so calling it from
+    ///         outside changes nothing either. The account calls this hook while installing, so the
+    ///         guardian has to be deployed before it can be installed, unlike a plain Safe module.
+    ///         The implementation refuses (`NotAClone`), so installing it by mistake fails loudly.
+    function onInstall(bytes calldata) external view {
+        _args();
+    }
+
+    /// @dev Removing the module through the account is the owner's off switch. Nothing to clear.
+    function onUninstall(bytes calldata) external view {
+        _args();
+    }
+
+    function isModuleType(uint256 moduleTypeId) external pure returns (bool) {
+        return moduleTypeId == MODULE_TYPE_EXECUTOR;
+    }
+
+    /// @dev Some accounts ask before installing. Nothing needs initialising per account.
+    function isInitialized(address) external view returns (bool) {
+        _args();
+        return true;
+    }
+
+    // ---------------------------------------------------------------------------------------
     // Views
     // ---------------------------------------------------------------------------------------
 

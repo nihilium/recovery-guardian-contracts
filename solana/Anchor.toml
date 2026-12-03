@@ -7,6 +7,7 @@ skip-lint = false
 
 [programs.localnet]
 nihilium_recovery_vault = "G6fjmpEyDTDSQNW3zmVdgV51yuEEh2Gdf2AUBoZBJh4K"
+nihilium_recovery_guardian = "6ekzwBXcK2raT935BLLc7HidWFuYdZNDA9Uf8dYAjR43"
 
 [registry]
 url = "https://api.apr.dev"

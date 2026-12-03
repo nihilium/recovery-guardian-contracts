@@ -817,6 +817,58 @@ contract RecoveryGuardianTest is Test {
     // Independent EIP-712 derivation
     // ---------------------------------------------------------------------------------------
 
+    // ---------------------------------------------------------------------------------------
+    // ERC-7579 executor hooks (3.0.0)
+    // ---------------------------------------------------------------------------------------
+
+    function test_hooks_reportAnExecutorAndAcceptAnyInstall() public {
+        RecoveryGuardian g = RecoveryGuardian(factory.deploy(_config(address(0xACC0))));
+        assertTrue(g.isModuleType(2), "executor");
+        assertFalse(g.isModuleType(1), "not a validator");
+        assertFalse(g.isModuleType(3), "not a fallback");
+        assertFalse(g.isModuleType(4), "not a hook");
+        assertTrue(g.isInitialized(address(0xACC0)));
+        g.onInstall("");
+        g.onUninstall(hex"1234");
+    }
+
+    /// @dev Installing, or calling the hooks from anywhere, must change nothing a recovery reads.
+    function test_hooks_leaveTheGuardianUntouched() public {
+        (CallGuardedWallet wallet, GuardianHashing.GuardianConfig memory config,) = _callWallet();
+        GuardianHashing.Intent memory intent = _rotateIntent(address(wallet), 0);
+        RecoveryGuardian g =
+            RecoveryGuardian(factory.deployAndInitiate(config, intent, _signIntent(config, intent)));
+        bytes32 hashBefore = g.configHash();
+        uint256 seqBefore = g.attemptSeq();
+        uint256 nonceBefore = g.nonce();
+
+        vm.prank(makeAddr("stranger"));
+        g.onInstall(abi.encode(newOwner));
+        vm.prank(address(wallet));
+        g.onUninstall("");
+
+        assertEq(g.configHash(), hashBefore);
+        assertEq(g.attemptSeq(), seqBefore);
+        assertEq(g.nonce(), nonceBefore);
+        assertEq(uint8(g.stateOf()), uint8(GradualVeto.State.INITIATED));
+
+        vm.warp(block.timestamp + TIMELOCK);
+        g.execute(config, intent);
+        assertEq(wallet.owner(), newOwner);
+    }
+
+    /// @dev Installing the shared implementation instead of a clone would make an executor that
+    ///      can never act. It fails at install time instead.
+    function test_hooks_refuseOnTheImplementation() public {
+        RecoveryGuardian impl = RecoveryGuardian(factory.implementation());
+        vm.expectRevert(RecoveryGuardian.NotAClone.selector);
+        impl.onInstall("");
+        vm.expectRevert(RecoveryGuardian.NotAClone.selector);
+        impl.onUninstall("");
+        vm.expectRevert(RecoveryGuardian.NotAClone.selector);
+        impl.isInitialized(address(this));
+    }
+
     /// @dev Written from the type string, not from `GuardianHashing`, so a slip in the library's
     ///      encoding shows up as a mismatch rather than agreeing with itself.
     function _independentConfigHash(GuardianHashing.GuardianConfig memory c)

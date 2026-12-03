@@ -360,17 +360,22 @@ export interface GuardianFactoryDeployment {
 export const guardianFactoryDeployments: Record<number, GuardianFactoryDeployment> = {
     // Anvil / local: deployed per run. Run `npm run deploy:guardian:anvil`.
     //
-    // v2.0.0 — salt keccak256("nihilium-recovery-guardian-factory-v2"), initcode 0xa1bf4f1b…
-    // Sepolia, deployed 2026-12-01, block 12250211, both contracts Etherscan-verified.
+    // v3.0.0 — salt keccak256("nihilium-recovery-guardian-factory-v3"), initcode 0x75bf22d1…
+    // Sepolia, deployed 2026-12-03, block 12262575, both contracts Etherscan-verified. Adds the
+    // ERC-7579 executor hooks (Kernel, Nexus, Safe7579); intent, checks and digests unchanged.
+    //
+    // v2.0.0 — salt …-v2, factory 0xd4Ce5759D399149ecE820Dd324A04b7F66A30cC7, implementation
+    // 0xA69A7EB41aef9898cB91254266da4c8CF42CB21E, Sepolia block 12250211. Superseded 2026-12-03 by
+    // 3.0.0 (no known issue; it lacks the 7579 hooks). Its guardians stay deployable only through it.
     //
     // v1.0.0 — salt …-v1, factory 0xC5d7C0409c078BA6A6c68db3AF890D868CD11a19, implementation
     // 0x9cBdc39DBB9Bc79FDa1d459187c39a848B74afA9, Sepolia block 12245577. Superseded 2026-12-01
     // (GUARDIAN-1). Its guardians are derived from it and stay deployable only through it.
     11155111: {
-        factory: "0xd4Ce5759D399149ecE820Dd324A04b7F66A30cC7",
-        implementation: "0xA69A7EB41aef9898cB91254266da4c8CF42CB21E",
-        version: "2.0.0",
-        deployedAtBlock: 12250211,
+        factory: "0x3b5976204D93b83B9C3F8f0C0498c143c74407bf",
+        implementation: "0xD66B40D6D3eBC2A31f2A4da39c7941feB1d85e71",
+        version: "3.0.0",
+        deployedAtBlock: 12262575,
     },
 };
 
@@ -392,6 +397,7 @@ export const recoveryGuardianKnownIssues: Record<string, readonly KnownIssue[]> 
         },
     ],
     "2.0.0": [],
+    "3.0.0": [],
 };
 
 export function guardianFactoryDeployment(chainId: number): GuardianFactoryDeployment {

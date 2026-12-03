@@ -80,3 +80,52 @@ export function executeRecoveryArgs<Big>(args: {
 }): [IntentArg<Big>] {
     return [args.intent];
 }
+
+// --- nihilium-recovery-guardian ---------------------------------------------------------------
+
+/** `GuardianConfig`, as `deploy` takes it. `salt` is 32 numbers (Anchor's `[u8; 32]`). */
+export interface GuardianConfigArg<Big = unknown> {
+    account: PublicKey;
+    recoveryOwner: PublicKey;
+    pauseAuthority: PublicKey;
+    abortAuthority: PublicKey;
+    resumeMembers: PublicKey[];
+    resumeThreshold: number;
+    timelockSeconds: Big;
+    pauseCeilingSeconds: Big;
+    salt: number[];
+}
+
+/** `GuardianIntent`, as `initiate` and `execute` take it. */
+export interface GuardianIntentArg<Big = unknown> {
+    nonce: Big;
+    expiry: Big;
+    maxPayerLamports: Big;
+    instructions: { programIndex: number; accounts: { index: number; flags: number }[]; data: Buffer }[];
+}
+
+/** `deploy(config, config_hash)`. The hash seeds the PDA and must be the config's own. */
+export function guardianDeployArgs<Big>(args: {
+    config: GuardianConfigArg<Big>;
+    configHash: Uint8Array;
+}): [GuardianConfigArg<Big>, number[]] {
+    return [args.config, Array.from(args.configHash)];
+}
+
+/** `initiate(intent, ed25519_index)`. */
+export function guardianInitiateArgs<Big>(args: {
+    intent: GuardianIntentArg<Big>;
+    ed25519Index: number;
+}): [GuardianIntentArg<Big>, number] {
+    return [args.intent, args.ed25519Index];
+}
+
+/** `execute(intent)`: the intent the attempt was opened for, against the same accounts. */
+export function guardianExecuteArgs<Big>(args: { intent: GuardianIntentArg<Big> }): [GuardianIntentArg<Big>] {
+    return [args.intent];
+}
+
+/** `resume(signers, ed25519_index)`: `signers` in the order of the ed25519 instruction's entries. */
+export function guardianResumeArgs(args: { signers: PublicKey[]; ed25519Index: number }): [PublicKey[], number] {
+    return [args.signers, args.ed25519Index];
+}

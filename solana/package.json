@@ -1,6 +1,6 @@
 {
   "name": "@nihilium/recovery-onchain-solana",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Anchor recovery guardian and graduated-veto state machine, with the generated IDL surface the SDK consumes.",
   "license": "MIT",
   "files": [
@@ -18,7 +18,7 @@
   "scripts": {
     "build": "npm run build:program && npm run build:idl && npm run build:bindings",
     "build:program": "anchor build --no-idl -- --tools-version v1.53",
-    "build:idl": "anchor idl build -o bindings/idl.generated.json -t bindings/idl.generated.ts",
+    "build:idl": "anchor idl build -p nihilium_recovery_vault -o bindings/idl.generated.json -t bindings/idl.generated.ts && anchor idl build -p nihilium_recovery_guardian -o bindings/guardian.idl.generated.json -t bindings/guardian.idl.generated.ts && mkdir -p target/idl && cp bindings/idl.generated.json target/idl/nihilium_recovery_vault.json && cp bindings/guardian.idl.generated.json target/idl/nihilium_recovery_guardian.json",
     "test": "npm run test:veto && npm run test:program",
     "test:veto": "cargo test",
     "test:program": "npm run build:program && anchor test --skip-build",
@@ -35,6 +35,9 @@
   "devDependencies": {
     "@coral-xyz/anchor": "^0.31.1",
     "@solana/spl-token": "^0.4.15",
+    "@sqds/multisig": "^2.1.4",
+    "@swig-wallet/classic": "^3.0.0",
+    "@swig-wallet/lib": "^3.0.0",
     "@types/bn.js": "^5.2.0",
     "@types/chai": "^4.3.0",
     "@types/mocha": "^10.0.0",

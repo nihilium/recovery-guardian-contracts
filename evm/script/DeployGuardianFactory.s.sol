@@ -22,8 +22,8 @@ import { RecoveryGuardian } from "../src/RecoveryGuardian.sol";
  *      record keeps both addresses.
  */
 contract DeployGuardianFactory is Script {
-    string internal constant DEFAULT_SALT = "nihilium-recovery-guardian-factory-v2";
-    string internal constant EXPECTED_VERSION = "2.0.0";
+    string internal constant DEFAULT_SALT = "nihilium-recovery-guardian-factory-v3";
+    string internal constant EXPECTED_VERSION = "3.0.0";
 
     uint256 internal constant CHAIN_SEPOLIA = 11_155_111;
     uint256 internal constant CHAIN_ARBITRUM_SEPOLIA = 421_614;
